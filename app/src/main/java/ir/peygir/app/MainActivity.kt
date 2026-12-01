@@ -1,14 +1,14 @@
-package ir.shoppingtracker.app
+package ir.peygir.app
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.google.android.material.snackbar.Snackbar
-import ir.shoppingtracker.app.databinding.ActivityMainBinding
-import ir.shoppingtracker.app.ui.CalendarFragment
-import ir.shoppingtracker.app.ui.MoreFragment
-import ir.shoppingtracker.app.ui.RemindersFragment
-import ir.shoppingtracker.app.ui.ReportsFragment
+import ir.peygir.app.databinding.ActivityMainBinding
+import ir.peygir.app.ui.CalendarFragment
+import ir.peygir.app.ui.MoreFragment
+import ir.peygir.app.ui.RemindersFragment
+import ir.peygir.app.ui.ReportsFragment
 
 class MainActivity : AppCompatActivity() {
 

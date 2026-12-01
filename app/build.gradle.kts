@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "ir.shoppingtracker.app"
+    namespace = "ir.peygir.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "ir.shoppingtracker.app"
+        applicationId = "ir.peygir.app"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

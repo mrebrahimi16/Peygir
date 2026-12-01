@@ -1,4 +1,4 @@
-package ir.shoppingtracker.app.ui
+package ir.peygir.app.ui
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -6,8 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
-import ir.shoppingtracker.app.R
-import ir.shoppingtracker.app.databinding.FragmentPlaceholderBinding
+import ir.peygir.app.R
+import ir.peygir.app.databinding.FragmentPlaceholderBinding
 
 abstract class BasePlaceholderFragment(@StringRes private val titleRes: Int) : Fragment() {
     private var _binding: FragmentPlaceholderBinding? = null
