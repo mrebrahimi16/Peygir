@@ -11,7 +11,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class PeygirApp : Application() {
-    val database: PeygirDatabase by lazy { PeygirDatabase.getInstance(this) }
+    val database: PeygirDatabase
+        get() = PeygirDatabase.getInstance(this)
 
     override fun onCreate() {
         super.onCreate()

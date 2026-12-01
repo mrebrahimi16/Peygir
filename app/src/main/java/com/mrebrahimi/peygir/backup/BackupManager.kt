@@ -1,0 +1,303 @@
+package com.mrebrahimi.peygir.backup
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.data.MajorTag
+import com.mrebrahimi.peygir.data.PeygirDatabase
+import com.mrebrahimi.peygir.data.Purchase
+import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderSource
+import com.mrebrahimi.peygir.data.ReminderStatus
+import com.mrebrahimi.peygir.data.ReminderType
+import com.mrebrahimi.peygir.data.RepeatUnit
+import com.mrebrahimi.peygir.data.Subtag
+import com.mrebrahimi.peygir.reminder.AlarmScheduler
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+
+data class BackupBundle(
+    val majorTags: List<MajorTag>,
+    val subtags: List<Subtag>,
+    val purchases: List<Purchase>,
+    val reminders: List<Reminder>
+)
+
+object BackupManager {
+
+    private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(StandardCharsets.US_ASCII)
+
+    suspend fun exportDatabase(context: Context, uri: Uri) {
+        val db = PeygirDatabase.getInstance(context)
+        db.checkpointWal()
+        PeygirDatabase.closeAndReset()
+
+        val dbFile = context.getDatabasePath(PeygirDatabase.DB_NAME)
+        try {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                dbFile.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+            } ?: error("Unable to open output stream")
+        } finally {
+            PeygirDatabase.getInstance(context)
+        }
+    }
+
+    suspend fun restoreDatabase(context: Context, uri: Uri) {
+        val tempFile = File.createTempFile("restore_", ".db", context.cacheDir)
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                tempFile.outputStream().use { out -> input.copyTo(out) }
+            } ?: error("Unable to open input stream")
+
+            val header = ByteArray(16)
+            val read = tempFile.inputStream().use { it.read(header) }
+            require(read == 16 && header.contentEquals(SQLITE_HEADER)) {
+                "Invalid SQLite database file"
+            }
+
+            PeygirDatabase.closeAndReset()
+            val dbFile = context.getDatabasePath(PeygirDatabase.DB_NAME)
+            dbFile.parentFile?.mkdirs()
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+            tempFile.copyTo(dbFile, overwrite = true)
+
+            PeygirDatabase.getInstance(context)
+            AlarmScheduler.rescheduleAll(context)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    suspend fun exportJson(context: Context, uri: Uri) {
+        val db = PeygirDatabase.getInstance(context)
+        val bundle = BackupBundle(
+            majorTags = db.tagDao().getAllMajorTags(),
+            subtags = db.tagDao().getAllSubtags(),
+            purchases = db.purchaseDao().getAllOrdered(),
+            reminders = db.reminderDao().getAll()
+        )
+        val json = toJsonString(bundle)
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(json.toByteArray(StandardCharsets.UTF_8))
+        } ?: error("Unable to open output stream")
+    }
+
+    suspend fun importJson(context: Context, uri: Uri) {
+        val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+            input.bufferedReader(StandardCharsets.UTF_8).readText()
+        } ?: error("Unable to open input stream")
+
+        val bundle = parseBackupJson(raw)
+        val db = PeygirDatabase.getInstance(context)
+        db.withTransaction {
+            db.clearAllTables()
+            bundle.majorTags.forEach { db.tagDao().insertMajorTag(it) }
+            bundle.subtags.forEach { db.tagDao().insertSubtag(it) }
+            bundle.purchases.forEach { db.purchaseDao().insert(it) }
+            bundle.reminders.forEach { db.reminderDao().insert(it) }
+        }
+        AlarmScheduler.rescheduleAll(context)
+    }
+
+    suspend fun exportPurchasesCsv(context: Context, uri: Uri) {
+        val db = PeygirDatabase.getInstance(context)
+        val purchases = db.purchaseDao().getAllOrdered()
+        val majors = db.tagDao().getAllMajorTags().associateBy { it.id }
+        val subs = db.tagDao().getAllSubtags().associateBy { it.id }
+        val bytes = buildCsvBytes(purchases, majors, subs)
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(bytes)
+        } ?: error("Unable to open output stream")
+    }
+
+    fun buildCsvBytes(
+        purchases: List<Purchase>,
+        majors: Map<Long, MajorTag>,
+        subs: Map<Long, Subtag>
+    ): ByteArray {
+        val sb = StringBuilder()
+        sb.appendLine("تاریخ شمسی,نام کالا,دسته اصلی,زیردسته,تعداد,واحد,مبلغ (ریال),یادداشت")
+        for (p in purchases) {
+            val jDate = JalaliDate(p.jy, p.jm, p.jd).formatNumeric(persianDigits = false)
+            val majorName = majors[p.majorTagId]?.name ?: ""
+            val subName = subs[p.subtagId]?.name ?: ""
+            val row = listOf(
+                jDate,
+                p.itemName,
+                majorName,
+                subName,
+                p.quantity.toString().removeSuffix(".0"),
+                p.unit,
+                p.totalPriceRial.toString(),
+                p.note
+            ).joinToString(",") { escapeCsv(it) }
+            sb.appendLine(row)
+        }
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        return bom + sb.toString().toByteArray(StandardCharsets.UTF_8)
+    }
+
+    private fun escapeCsv(value: String): String {
+        val needsQuotes = value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')
+        if (!needsQuotes) return value
+        return "\"" + value.replace("\"", "\"\"") + "\""
+    }
+
+    fun toJsonString(bundle: BackupBundle): String {
+        val root = JSONObject()
+        root.put("version", 1)
+
+        val majorsArr = JSONArray()
+        for (m in bundle.majorTags) {
+            majorsArr.put(JSONObject().apply {
+                put("id", m.id)
+                put("name", m.name)
+                put("sortOrder", m.sortOrder)
+            })
+        }
+        root.put("majorTags", majorsArr)
+
+        val subsArr = JSONArray()
+        for (s in bundle.subtags) {
+            subsArr.put(JSONObject().apply {
+                put("id", s.id)
+                put("majorId", s.majorId)
+                put("name", s.name)
+                put("sortOrder", s.sortOrder)
+            })
+        }
+        root.put("subtags", subsArr)
+
+        val purchasesArr = JSONArray()
+        for (p in bundle.purchases) {
+            purchasesArr.put(JSONObject().apply {
+                put("id", p.id)
+                put("itemName", p.itemName)
+                put("itemKey", p.itemKey)
+                put("majorTagId", p.majorTagId)
+                put("subtagId", p.subtagId)
+                put("quantity", p.quantity)
+                put("unit", p.unit)
+                put("totalPriceRial", p.totalPriceRial)
+                put("epochMillis", p.epochMillis)
+                put("jy", p.jy)
+                put("jm", p.jm)
+                put("jd", p.jd)
+                put("note", p.note)
+            })
+        }
+        root.put("purchases", purchasesArr)
+
+        val remindersArr = JSONArray()
+        for (r in bundle.reminders) {
+            remindersArr.put(JSONObject().apply {
+                put("id", r.id)
+                put("type", r.type.name)
+                put("source", r.source.name)
+                put("title", r.title)
+                if (r.majorTagId != null) put("majorTagId", r.majorTagId)
+                if (r.subtagId != null) put("subtagId", r.subtagId)
+                put("anchorEpochMillis", r.anchorEpochMillis)
+                put("anchorJy", r.anchorJy)
+                put("anchorJm", r.anchorJm)
+                put("anchorJd", r.anchorJd)
+                put("timeOfDayMinutes", r.timeOfDayMinutes)
+                put("repeatInterval", r.repeatInterval)
+                put("repeatUnit", r.repeatUnit.name)
+                if (r.endEpochMillis != null) put("endEpochMillis", r.endEpochMillis)
+                if (r.maxCount != null) put("maxCount", r.maxCount)
+                put("advanceOffsets", JSONArray(r.advanceOffsets))
+                put("status", r.status.name)
+                if (r.snoozedUntil != null) put("snoozedUntil", r.snoozedUntil)
+                if (r.lastFiredEpochMillis != null) put("lastFiredEpochMillis", r.lastFiredEpochMillis)
+                put("note", r.note)
+            })
+        }
+        root.put("reminders", remindersArr)
+
+        return root.toString(2)
+    }
+
+    fun parseBackupJson(raw: String): BackupBundle {
+        val root = JSONObject(raw)
+        val majors = mutableListOf<MajorTag>()
+        val majorsArr = root.getJSONArray("majorTags")
+        for (i in 0 until majorsArr.length()) {
+            val o = majorsArr.getJSONObject(i)
+            majors.add(MajorTag(o.getLong("id"), o.getString("name"), o.optInt("sortOrder", 0)))
+        }
+
+        val subs = mutableListOf<Subtag>()
+        val subsArr = root.getJSONArray("subtags")
+        for (i in 0 until subsArr.length()) {
+            val o = subsArr.getJSONObject(i)
+            subs.add(Subtag(o.getLong("id"), o.getLong("majorId"), o.getString("name"), o.optInt("sortOrder", 0)))
+        }
+
+        val purchases = mutableListOf<Purchase>()
+        val purchasesArr = root.getJSONArray("purchases")
+        for (i in 0 until purchasesArr.length()) {
+            val o = purchasesArr.getJSONObject(i)
+            purchases.add(
+                Purchase(
+                    id = o.getLong("id"),
+                    itemName = o.getString("itemName"),
+                    itemKey = o.getString("itemKey"),
+                    majorTagId = o.getLong("majorTagId"),
+                    subtagId = o.getLong("subtagId"),
+                    quantity = o.getDouble("quantity"),
+                    unit = o.getString("unit"),
+                    totalPriceRial = o.getLong("totalPriceRial"),
+                    epochMillis = o.getLong("epochMillis"),
+                    jy = o.getInt("jy"),
+                    jm = o.getInt("jm"),
+                    jd = o.getInt("jd"),
+                    note = o.optString("note", "")
+                )
+            )
+        }
+
+        val reminders = mutableListOf<Reminder>()
+        val remindersArr = root.getJSONArray("reminders")
+        for (i in 0 until remindersArr.length()) {
+            val o = remindersArr.getJSONObject(i)
+            val offsetsArr = o.optJSONArray("advanceOffsets")
+            val offsets = mutableListOf<Int>()
+            if (offsetsArr != null) {
+                for (j in 0 until offsetsArr.length()) offsets.add(offsetsArr.getInt(j))
+            }
+            reminders.add(
+                Reminder(
+                    id = o.getLong("id"),
+                    type = ReminderType.valueOf(o.getString("type")),
+                    source = ReminderSource.valueOf(o.getString("source")),
+                    title = o.getString("title"),
+                    majorTagId = if (o.has("majorTagId")) o.getLong("majorTagId") else null,
+                    subtagId = if (o.has("subtagId")) o.getLong("subtagId") else null,
+                    anchorEpochMillis = o.getLong("anchorEpochMillis"),
+                    anchorJy = o.getInt("anchorJy"),
+                    anchorJm = o.getInt("anchorJm"),
+                    anchorJd = o.getInt("anchorJd"),
+                    timeOfDayMinutes = o.getInt("timeOfDayMinutes"),
+                    repeatInterval = o.getInt("repeatInterval"),
+                    repeatUnit = RepeatUnit.valueOf(o.getString("repeatUnit")),
+                    endEpochMillis = if (o.has("endEpochMillis")) o.getLong("endEpochMillis") else null,
+                    maxCount = if (o.has("maxCount")) o.getInt("maxCount") else null,
+                    advanceOffsets = offsets.ifEmpty { listOf(0) },
+                    status = ReminderStatus.valueOf(o.getString("status")),
+                    snoozedUntil = if (o.has("snoozedUntil")) o.getLong("snoozedUntil") else null,
+                    lastFiredEpochMillis = if (o.has("lastFiredEpochMillis")) o.getLong("lastFiredEpochMillis") else null,
+                    note = o.optString("note", "")
+                )
+            )
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders)
+    }
+}

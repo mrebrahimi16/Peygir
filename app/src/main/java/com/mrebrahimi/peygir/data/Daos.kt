@@ -40,6 +40,9 @@ interface TagDao {
     @Query("SELECT * FROM subtags ORDER BY sort_order ASC, id ASC")
     fun observeAllSubtags(): Flow<List<Subtag>>
 
+    @Query("SELECT * FROM subtags ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllSubtags(): List<Subtag>
+
     @Query("SELECT COUNT(*) FROM major_tags")
     suspend fun countMajorTags(): Int
 
@@ -134,6 +137,9 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminders ORDER BY anchor_epoch_millis ASC, id ASC")
     fun observeAll(): Flow<List<Reminder>>
+
+    @Query("SELECT * FROM reminders ORDER BY id ASC")
+    suspend fun getAll(): List<Reminder>
 
     @Query("SELECT * FROM reminders WHERE status = :status ORDER BY anchor_epoch_millis ASC, id ASC")
     fun observeByStatus(status: ReminderStatus): Flow<List<Reminder>>

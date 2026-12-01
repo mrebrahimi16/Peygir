@@ -15,7 +15,14 @@ class AppPrefs(context: Context) {
             prefs.edit().putString(KEY_CURRENCY, value.name).apply()
         }
 
+    var defaultUnit: String
+        get() = prefs.getString(KEY_DEFAULT_UNIT, "عدد") ?: "عدد"
+        set(value) {
+            prefs.edit().putString(KEY_DEFAULT_UNIT, value.ifBlank { "عدد" }).apply()
+        }
+
     companion object {
         private const val KEY_CURRENCY = "currency_display"
+        private const val KEY_DEFAULT_UNIT = "default_unit"
     }
 }
