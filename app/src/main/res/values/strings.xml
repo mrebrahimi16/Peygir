@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مدیریت خرید و یادآور</string>
+    <string name="nav_reminders">یادآورها</string>
+    <string name="nav_calendar">تقویم</string>
+    <string name="nav_reports">گزارش‌ها</string>
+    <string name="nav_more">بیشتر</string>
+    <string name="fab_add_cd">افزودن مورد جدید</string>
+    <string name="placeholder_section">%1$s — به‌زودی</string>
+    <string name="fab_placeholder_msg">افزودن خرید و یادآور در فاز بعدی اضافه می‌شود</string>
+</resources>
