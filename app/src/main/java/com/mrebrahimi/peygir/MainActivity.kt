@@ -1,18 +1,29 @@
 package com.mrebrahimi.peygir
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.databinding.ActivityMainBinding
+import com.mrebrahimi.peygir.reminder.NotificationHelper
 import com.mrebrahimi.peygir.ui.CalendarFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
 import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
+import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
 import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,8 +46,43 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.fabAdd.setOnClickListener {
-            PurchaseSheetDialogFragment.newInstance()
-                .show(supportFragmentManager, "add_purchase")
+            val options = arrayOf(
+                getString(R.string.add_chooser_purchase),
+                getString(R.string.add_chooser_reminder)
+            )
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.add_chooser_title)
+                .setItems(options) { _, which ->
+                    if (which == 0) {
+                        PurchaseSheetDialogFragment.newInstance()
+                            .show(supportFragmentManager, "add_purchase")
+                    } else {
+                        ReminderSheetDialogFragment.newInstance()
+                            .show(supportFragmentManager, "add_reminder")
+                    }
+                }
+                .show()
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationHelper.hasNotificationPermission(this)
+        ) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        handleNotificationIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val reminderId = intent?.getLongExtra(NotificationHelper.EXTRA_REMINDER_ID, -1L) ?: -1L
+        if (reminderId > 0L) {
+            ReminderSheetDialogFragment.newInstance(reminderId)
+                .show(supportFragmentManager, "open_reminder")
         }
     }
 
