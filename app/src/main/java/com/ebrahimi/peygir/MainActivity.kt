@@ -1,14 +1,14 @@
-package ir.peygir.app
+package com.ebrahimi.peygir
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.google.android.material.snackbar.Snackbar
-import ir.peygir.app.databinding.ActivityMainBinding
-import ir.peygir.app.ui.CalendarFragment
-import ir.peygir.app.ui.MoreFragment
-import ir.peygir.app.ui.RemindersFragment
-import ir.peygir.app.ui.ReportsFragment
+import com.ebrahimi.peygir.databinding.ActivityMainBinding
+import com.ebrahimi.peygir.ui.CalendarFragment
+import com.ebrahimi.peygir.ui.MoreFragment
+import com.ebrahimi.peygir.ui.RemindersFragment
+import com.ebrahimi.peygir.ui.ReportsFragment
 
 class MainActivity : AppCompatActivity() {
 

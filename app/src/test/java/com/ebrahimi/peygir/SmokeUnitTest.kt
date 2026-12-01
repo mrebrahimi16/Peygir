@@ -1,4 +1,4 @@
-package ir.peygir.app
+package com.ebrahimi.peygir
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
