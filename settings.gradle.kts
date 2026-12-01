@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ShoppingTracker"
+rootProject.name = "Peygir"
 include(":app")

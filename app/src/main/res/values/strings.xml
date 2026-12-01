@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">مدیریت خرید و یادآور</string>
+    <string name="app_name">پیگیر</string>
     <string name="nav_reminders">یادآورها</string>
     <string name="nav_calendar">تقویم</string>
     <string name="nav_reports">گزارش‌ها</string>

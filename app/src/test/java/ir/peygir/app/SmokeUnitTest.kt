@@ -1,4 +1,4 @@
-package ir.shoppingtracker.app
+package ir.peygir.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
