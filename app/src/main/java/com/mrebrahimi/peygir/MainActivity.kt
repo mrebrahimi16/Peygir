@@ -4,13 +4,16 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.mrebrahimi.peygir.core.AppPrefs
 import com.mrebrahimi.peygir.databinding.ActivityMainBinding
 import com.mrebrahimi.peygir.reminder.NotificationHelper
 import com.mrebrahimi.peygir.ui.CalendarFragment
+import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
 import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
 import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
@@ -73,6 +76,39 @@ class MainActivity : AppCompatActivity() {
         handleNotificationIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        val prefs = AppPrefs(this)
+        if (prefs.isAppLockEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            val elapsed = System.currentTimeMillis() - lastBackgroundAtMillis
+            if (!isUnlockedThisSession || (lastBackgroundAtMillis > 0L && elapsed > 30_000L)) {
+                isUnlockedThisSession = false
+                showLockScreenIfNeeded()
+            }
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && AppPrefs(this).isAppLockEnabled) {
+            lastBackgroundAtMillis = System.currentTimeMillis()
+        }
+    }
+
+    private fun showLockScreenIfNeeded() {
+        val existing = supportFragmentManager.findFragmentByTag(LockDialogFragment.TAG) as? LockDialogFragment
+        if (existing != null) {
+            existing.onUnlocked = { isUnlockedThisSession = true }
+            return
+        }
+        LockDialogFragment().apply {
+            onUnlocked = { isUnlockedThisSession = true }
+        }.show(supportFragmentManager, LockDialogFragment.TAG)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleNotificationIntent(intent)
@@ -98,5 +134,8 @@ class MainActivity : AppCompatActivity() {
         private const val TAG_CALENDAR = "tab_calendar"
         private const val TAG_REPORTS = "tab_reports"
         private const val TAG_MORE = "tab_more"
+
+        private var isUnlockedThisSession = false
+        private var lastBackgroundAtMillis = 0L
     }
 }

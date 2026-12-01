@@ -20,7 +20,13 @@ import com.mrebrahimi.peygir.BuildConfig
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.backup.BackupManager
 import com.mrebrahimi.peygir.core.AppPrefs
+import android.text.InputType
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.LinearLayout
 import com.mrebrahimi.peygir.core.CurrencyDisplay
+import com.mrebrahimi.peygir.core.PasswordHasher
+import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.databinding.FragmentMoreBinding
 import com.mrebrahimi.peygir.reminder.AlarmScheduler
 import com.mrebrahimi.peygir.reminder.NotificationHelper
@@ -141,6 +147,10 @@ class MoreFragment : Fragment() {
             createCsvExportLauncher.launch("peygir-purchases.csv")
         }
 
+        // App Lock
+        binding.btnSetLockPassword.setOnClickListener { showSetPasswordDialog(prefs) }
+        binding.btnRemoveLock.setOnClickListener { showRemovePasswordDialog(prefs) }
+
         // Reliable notifications
         binding.btnGrantNotif.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -225,9 +235,101 @@ class MoreFragment : Fragment() {
         refreshStatuses()
     }
 
+    private fun showSetPasswordDialog(prefs: AppPrefs) {
+        val ctx = requireContext()
+        val lockEnabled = AppPrefs(ctx).isAppLockEnabled
+        binding.tvLockStatus.setText(if (lockEnabled) R.string.lock_status_on else R.string.lock_status_off)
+        binding.btnSetLockPassword.setText(if (lockEnabled) R.string.btn_change_password else R.string.btn_set_password)
+        binding.btnRemoveLock.visibility = if (lockEnabled) View.VISIBLE else View.GONE
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val etCurrent = if (prefs.isAppLockEnabled) {
+            EditText(ctx).apply {
+                hint = getString(R.string.hint_current_password)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }.also { container.addView(it) }
+        } else null
+
+        val etNew = EditText(ctx).apply {
+            hint = getString(R.string.hint_new_password)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val etConfirm = EditText(ctx).apply {
+            hint = getString(R.string.hint_confirm_password)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        container.addView(etNew)
+        container.addView(etConfirm)
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(if (prefs.isAppLockEnabled) R.string.btn_change_password else R.string.btn_set_password)
+            .setView(container)
+            .setPositiveButton(R.string.save) { _, _ ->
+                if (etCurrent != null) {
+                    val cur = PersianText.normalizeDigits(etCurrent.text?.toString().orEmpty())
+                    val stored = prefs.lockPasswordHash ?: ""
+                    if (!PasswordHasher.verify(cur, stored)) {
+                        Snackbar.make(binding.root, R.string.error_wrong_password, Snackbar.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                }
+                val newPw = PersianText.normalizeDigits(etNew.text?.toString().orEmpty())
+                val confPw = PersianText.normalizeDigits(etConfirm.text?.toString().orEmpty())
+                if (newPw.length < 4) {
+                    Snackbar.make(binding.root, R.string.error_password_too_short, Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (newPw != confPw) {
+                    Snackbar.make(binding.root, R.string.error_password_mismatch, Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                prefs.lockPasswordHash = PasswordHasher.hash(newPw)
+                activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                refreshStatuses()
+                Snackbar.make(binding.root, R.string.lock_enabled_msg, Snackbar.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showRemovePasswordDialog(prefs: AppPrefs) {
+        val ctx = requireContext()
+        val lockEnabled = AppPrefs(ctx).isAppLockEnabled
+        binding.tvLockStatus.setText(if (lockEnabled) R.string.lock_status_on else R.string.lock_status_off)
+        binding.btnSetLockPassword.setText(if (lockEnabled) R.string.btn_change_password else R.string.btn_set_password)
+        binding.btnRemoveLock.visibility = if (lockEnabled) View.VISIBLE else View.GONE
+        val etCurrent = EditText(ctx).apply {
+            hint = getString(R.string.hint_current_password)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.btn_remove_lock)
+            .setView(etCurrent)
+            .setPositiveButton(R.string.confirm) { _, _ ->
+                val cur = PersianText.normalizeDigits(etCurrent.text?.toString().orEmpty())
+                val stored = prefs.lockPasswordHash ?: ""
+                if (PasswordHasher.verify(cur, stored)) {
+                    prefs.lockPasswordHash = null
+                    activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    refreshStatuses()
+                    Snackbar.make(binding.root, R.string.lock_removed_msg, Snackbar.LENGTH_SHORT).show()
+                } else {
+                    Snackbar.make(binding.root, R.string.error_wrong_password, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun refreshStatuses() {
         if (_binding == null) return
         val ctx = requireContext()
+        val lockEnabled = AppPrefs(ctx).isAppLockEnabled
+        binding.tvLockStatus.setText(if (lockEnabled) R.string.lock_status_on else R.string.lock_status_off)
+        binding.btnSetLockPassword.setText(if (lockEnabled) R.string.btn_change_password else R.string.btn_set_password)
+        binding.btnRemoveLock.visibility = if (lockEnabled) View.VISIBLE else View.GONE
         val hasNotif = NotificationHelper.hasNotificationPermission(ctx)
         val hasExact = AlarmScheduler.canScheduleExactAlarms(ctx)
 
