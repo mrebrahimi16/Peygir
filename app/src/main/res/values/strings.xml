@@ -163,4 +163,7 @@
     <string name="error_password_mismatch">رمزها یکسان نیستند</string>
     <string name="lock_enabled_msg">قفل برنامه فعال شد ✓</string>
     <string name="lock_removed_msg">قفل برنامه حذف شد</string>
+    <string name="alarm_btn_close">بستن و تایید</string>
+    <string name="alarm_btn_snooze_10m">۱۰ دقیقه بعد</string>
+    <string name="alarm_btn_snooze_1h">۱ ساعت بعد</string>
 </resources>
