@@ -146,4 +146,21 @@
     <string name="export_success">فایل با موفقیت ذخیره شد ✓</string>
     <string name="restore_success">بازیابی انجام شد و یادآورها تنظیم شدند ✓</string>
     <string name="backup_error_fmt">خطا: %1$s</string>
+    <string name="app_lock_section_title">قفل رمز ورود</string>
+    <string name="lock_status_on">قفل برنامه: فعال ✓</string>
+    <string name="lock_status_off">قفل برنامه: غیرفعال</string>
+    <string name="btn_set_password">تنظیم رمز ورود</string>
+    <string name="btn_change_password">تغییر رمز</string>
+    <string name="btn_remove_lock">حذف قفل</string>
+    <string name="lock_screen_title">رمز ورود پیگیر را وارد کنید</string>
+    <string name="hint_enter_password">رمز ورود</string>
+    <string name="hint_current_password">رمز فعلی</string>
+    <string name="hint_new_password">رمز جدید (حداقل ۴ کاراکتر)</string>
+    <string name="hint_confirm_password">تکرار رمز جدید</string>
+    <string name="btn_unlock">ورود</string>
+    <string name="error_wrong_password">رمز ورود اشتباه است</string>
+    <string name="error_password_too_short">رمز باید حداقل ۴ کاراکتر باشد</string>
+    <string name="error_password_mismatch">رمزها یکسان نیستند</string>
+    <string name="lock_enabled_msg">قفل برنامه فعال شد ✓</string>
+    <string name="lock_removed_msg">قفل برنامه حذف شد</string>
 </resources>

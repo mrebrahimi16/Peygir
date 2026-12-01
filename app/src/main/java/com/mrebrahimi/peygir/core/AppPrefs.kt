@@ -21,8 +21,22 @@ class AppPrefs(context: Context) {
             prefs.edit().putString(KEY_DEFAULT_UNIT, value.ifBlank { "عدد" }).apply()
         }
 
+    var lockPasswordHash: String?
+        get() = prefs.getString(KEY_LOCK_HASH, null)
+        set(value) {
+            if (value == null) {
+                prefs.edit().remove(KEY_LOCK_HASH).apply()
+            } else {
+                prefs.edit().putString(KEY_LOCK_HASH, value).apply()
+            }
+        }
+
+    val isAppLockEnabled: Boolean
+        get() = !lockPasswordHash.isNullOrBlank()
+
     companion object {
         private const val KEY_CURRENCY = "currency_display"
         private const val KEY_DEFAULT_UNIT = "default_unit"
+        private const val KEY_LOCK_HASH = "lock_password_hash"
     }
 }
