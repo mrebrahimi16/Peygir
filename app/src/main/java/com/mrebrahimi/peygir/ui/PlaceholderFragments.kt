@@ -1,4 +1,4 @@
-package com.ebrahimi.peygir.ui
+package com.mrebrahimi.peygir.ui
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -6,8 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
-import com.ebrahimi.peygir.R
-import com.ebrahimi.peygir.databinding.FragmentPlaceholderBinding
+import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.databinding.FragmentPlaceholderBinding
 
 abstract class BasePlaceholderFragment(@StringRes private val titleRes: Int) : Fragment() {
     private var _binding: FragmentPlaceholderBinding? = null
