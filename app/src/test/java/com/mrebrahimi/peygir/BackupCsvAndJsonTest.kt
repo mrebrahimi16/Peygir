@@ -47,7 +47,7 @@ class BackupCsvAndJsonTest {
         assertEquals(0xBF.toByte(), bytes[2])
 
         val text = String(bytes, 3, bytes.size - 3, StandardCharsets.UTF_8)
-        assertTrue(text.contains("\"برنج، ممتاز\""))
+        assertTrue(text.contains("\"برنج, ممتاز\""))
         assertTrue(text.contains("\"تست \"\"نقل‌قول\"\"\""))
     }
 
