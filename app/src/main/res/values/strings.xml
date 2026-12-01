@@ -112,4 +112,21 @@
     <string name="quick_add_purchase">+ خرید</string>
     <string name="quick_add_reminder">+ یادآور</string>
     <string name="calendar_day_empty">موردی برای این روز ثبت نشده است.</string>
+    <string name="range_this_month">ماه جاری</string>
+    <string name="range_last_month">ماه قبل</string>
+    <string name="range_this_season">فصل جاری</string>
+    <string name="range_this_year">امسال</string>
+    <string name="range_custom">بازه دلخواه</string>
+    <string name="from_date_fmt">از: %1$s</string>
+    <string name="to_date_fmt">تا: %1$s</string>
+    <string name="kpi_total_label">جمع هزینه در بازه انتخابی</string>
+    <string name="cmp_prev_month">نسبت به ماه قبل</string>
+    <string name="cmp_last_year">نسبت به پارسال</string>
+    <string name="breakdown_major_title">تفکیک دسته‌های اصلی (لمس برای جزئیات)</string>
+    <string name="breakdown_sub_title">زیردسته‌های «%1$s»</string>
+    <string name="breakdown_items_title">خریدهای «%1$s»</string>
+    <string name="btn_drill_back">بازگشت</string>
+    <string name="donut_center_count">%1$s خرید</string>
+    <string name="trend_chart_title">روند ۶ ماه اخیر (امسال و پارسال)</string>
+    <string name="trend_legend">سبز تیره: امسال  •  خاکستری: پارسال</string>
 </resources>
