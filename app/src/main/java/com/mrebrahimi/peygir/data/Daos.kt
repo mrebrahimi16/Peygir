@@ -1,20 +1,41 @@
 package com.mrebrahimi.peygir.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+data class PurchaseWithTags(
+    @Embedded val purchase: Purchase,
+    @ColumnInfo(name = "major_name") val majorName: String,
+    @ColumnInfo(name = "subtag_name") val subtagName: String
+)
+
+data class ItemSuggestion(
+    @ColumnInfo(name = "item_name") val itemName: String,
+    @ColumnInfo(name = "major_tag_id") val majorTagId: Long,
+    @ColumnInfo(name = "subtag_id") val subtagId: Long,
+    val unit: String
+)
+
 @Dao
 interface TagDao {
     @Query("SELECT * FROM major_tags ORDER BY sort_order ASC, id ASC")
     fun observeMajorTags(): Flow<List<MajorTag>>
 
+    @Query("SELECT * FROM major_tags ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllMajorTags(): List<MajorTag>
+
     @Query("SELECT * FROM subtags WHERE major_id = :majorId ORDER BY sort_order ASC, id ASC")
     fun observeSubtags(majorId: Long): Flow<List<Subtag>>
+
+    @Query("SELECT * FROM subtags WHERE major_id = :majorId ORDER BY sort_order ASC, id ASC")
+    suspend fun getSubtagsForMajor(majorId: Long): List<Subtag>
 
     @Query("SELECT * FROM subtags ORDER BY sort_order ASC, id ASC")
     fun observeAllSubtags(): Flow<List<Subtag>>
@@ -39,6 +60,12 @@ interface TagDao {
 
     @Delete
     suspend fun deleteSubtag(subtag: Subtag)
+
+    @Query("SELECT COUNT(*) FROM purchases WHERE major_tag_id = :majorId")
+    suspend fun countPurchasesForMajor(majorId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM purchases WHERE subtag_id = :subtagId")
+    suspend fun countPurchasesForSubtag(subtagId: Long): Int
 }
 
 @Dao
@@ -52,14 +79,37 @@ interface PurchaseDao {
     @Delete
     suspend fun delete(purchase: Purchase)
 
+    @Query("SELECT * FROM purchases WHERE id = :id")
+    suspend fun getById(id: Long): Purchase?
+
+    @Query(
+        """
+        SELECT p.*, m.name AS major_name, s.name AS subtag_name
+        FROM purchases p
+        INNER JOIN major_tags m ON m.id = p.major_tag_id
+        INNER JOIN subtags s ON s.id = p.subtag_id
+        ORDER BY p.epoch_millis DESC, p.id DESC
+        """
+    )
+    fun observeAllWithTags(): Flow<List<PurchaseWithTags>>
+
     @Query("SELECT * FROM purchases WHERE epoch_millis BETWEEN :fromEpoch AND :toEpoch ORDER BY epoch_millis DESC, id DESC")
     fun observeByDateRange(fromEpoch: Long, toEpoch: Long): Flow<List<Purchase>>
 
     @Query("SELECT * FROM purchases WHERE jy = :jy AND jm = :jm AND jd = :jd ORDER BY epoch_millis DESC, id DESC")
     fun observeByJalaliDate(jy: Int, jm: Int, jd: Int): Flow<List<Purchase>>
 
-    @Query("SELECT DISTINCT item_name FROM purchases WHERE item_key LIKE :normalizedPrefix || '%' ORDER BY epoch_millis DESC LIMIT 15")
-    suspend fun suggestItemNames(normalizedPrefix: String): List<String>
+    @Query(
+        """
+        SELECT item_name, major_tag_id, subtag_id, unit
+        FROM purchases
+        WHERE item_key LIKE :normalizedPrefix || '%'
+        GROUP BY item_key
+        ORDER BY MAX(epoch_millis) DESC
+        LIMIT 12
+        """
+    )
+    suspend fun suggestItems(normalizedPrefix: String): List<ItemSuggestion>
 
     @Query("SELECT * FROM purchases ORDER BY epoch_millis ASC")
     suspend fun getAllOrdered(): List<Purchase>

@@ -31,5 +31,3 @@ abstract class BasePlaceholderFragment(@StringRes private val titleRes: Int) : F
 
 class RemindersFragment : BasePlaceholderFragment(R.string.nav_reminders)
 class CalendarFragment : BasePlaceholderFragment(R.string.nav_calendar)
-class ReportsFragment : BasePlaceholderFragment(R.string.nav_reports)
-class MoreFragment : BasePlaceholderFragment(R.string.nav_more)

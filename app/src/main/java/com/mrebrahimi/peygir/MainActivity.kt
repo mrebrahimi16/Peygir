@@ -3,10 +3,10 @@ package com.mrebrahimi.peygir
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
-import com.google.android.material.snackbar.Snackbar
 import com.mrebrahimi.peygir.databinding.ActivityMainBinding
 import com.mrebrahimi.peygir.ui.CalendarFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
+import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
 import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
 
@@ -35,7 +35,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.fabAdd.setOnClickListener {
-            Snackbar.make(binding.root, R.string.fab_placeholder_msg, Snackbar.LENGTH_SHORT).show()
+            PurchaseSheetDialogFragment.newInstance()
+                .show(supportFragmentManager, "add_purchase")
         }
     }
 

@@ -7,5 +7,47 @@
     <string name="nav_more">بیشتر</string>
     <string name="fab_add_cd">افزودن مورد جدید</string>
     <string name="placeholder_section">%1$s — به‌زودی</string>
-    <string name="fab_placeholder_msg">افزودن خرید و یادآور در فاز بعدی اضافه می‌شود</string>
+
+    <string name="add_purchase_title">ثبت خرید جدید</string>
+    <string name="edit_purchase_title">ویرایش خرید</string>
+    <string name="hint_item_name">نام کالا یا هزینه</string>
+    <string name="label_major_tag">دسته اصلی</string>
+    <string name="label_subtag">زیردسته</string>
+    <string name="hint_quantity">تعداد / مقدار</string>
+    <string name="hint_unit">واحد</string>
+    <string name="hint_total_price">مبلغ کل</string>
+    <string name="hint_total_price_with_currency">مبلغ کل (%1$s)</string>
+    <string name="currency_toman">تومان</string>
+    <string name="currency_rial">ریال</string>
+    <string name="date_label_format">تاریخ: %1$s</string>
+    <string name="hint_note">یادداشت (اختیاری)</string>
+    <string name="pick_jalali_date">انتخاب تاریخ شمسی</string>
+
+    <string name="save">ذخیره</string>
+    <string name="delete">حذف</string>
+    <string name="confirm">تایید</string>
+    <string name="cancel">انصراف</string>
+    <string name="rename">تغییر نام</string>
+    <string name="add">افزودن</string>
+
+    <string name="error_required">این فیلد الزامی است</string>
+    <string name="error_invalid_number">عدد معتبر وارد کنید</string>
+
+    <string name="delete_purchase_title">حذف خرید</string>
+    <string name="delete_purchase_confirm">آیا «%1$s» حذف شود؟</string>
+
+    <string name="purchases_list_title">فهرست خریدها</string>
+    <string name="search_purchases_hint">جستجو در نام کالا یا دسته…</string>
+    <string name="purchases_empty">هنوز خریدی ثبت نشده است. با دکمه + اولین خرید را اضافه کنید.</string>
+    <string name="purchase_qty_unit">%1$s %2$s</string>
+    <string name="purchase_tags_format">%1$s › %2$s</string>
+
+    <string name="more_title">تنظیمات و امکانات</string>
+    <string name="btn_manage_tags">مدیریت دسته‌بندی‌ها و تگ‌ها</string>
+    <string name="tag_manager_title">مدیریت دسته‌بندی‌ها</string>
+    <string name="add_major_tag">افزودن دسته اصلی</string>
+    <string name="add_subtag">افزودن زیردسته</string>
+    <string name="hint_tag_name">نام دسته</string>
+    <string name="delete_tag_blocked">این دسته در خریدها استفاده شده و قابل حذف نیست.</string>
+    <string name="delete_tag_confirm">آیا «%1$s» حذف شود؟</string>
 </resources>
