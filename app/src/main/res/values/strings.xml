@@ -99,4 +99,17 @@
     <string name="debug_test_need_exact">ابتدا مجوز هشدار دقیق را فعال کنید</string>
     <string name="debug_test_notif_title">تست یادآور پیگیر</string>
     <string name="debug_test_notif_body">اعلان دقیق با موفقیت سر وقت اجرا شد!</string>
+    <string name="filter_all_active">همه</string>
+    <string name="filter_shopping">نیازهای خرید</string>
+    <string name="filter_events">رویدادها</string>
+    <string name="filter_done">انجام‌شده</string>
+    <string name="reminders_empty">یادآوری در این بخش وجود ندارد.</string>
+    <string name="check_off_log_title">ثبت به عنوان خرید؟</string>
+    <string name="check_off_log_msg">آیا می‌خواهید «%1$s» را در فهرست خریدها هم ثبت کنید؟</string>
+    <string name="btn_log_as_purchase">ثبت خرید</string>
+    <string name="btn_just_check_off">فقط تیک بزن</string>
+    <string name="calendar_today">امروز</string>
+    <string name="quick_add_purchase">+ خرید</string>
+    <string name="quick_add_reminder">+ یادآور</string>
+    <string name="calendar_day_empty">موردی برای این روز ثبت نشده است.</string>
 </resources>

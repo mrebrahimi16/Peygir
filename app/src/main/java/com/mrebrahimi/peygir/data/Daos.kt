@@ -99,6 +99,9 @@ interface PurchaseDao {
     @Query("SELECT * FROM purchases WHERE jy = :jy AND jm = :jm AND jd = :jd ORDER BY epoch_millis DESC, id DESC")
     fun observeByJalaliDate(jy: Int, jm: Int, jd: Int): Flow<List<Purchase>>
 
+    @Query("SELECT * FROM purchases WHERE jy = :jy AND jm = :jm ORDER BY jd ASC, id DESC")
+    fun observeByJalaliMonth(jy: Int, jm: Int): Flow<List<Purchase>>
+
     @Query(
         """
         SELECT item_name, major_tag_id, subtag_id, unit
@@ -128,6 +131,10 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun getById(id: Long): Reminder?
+
+    @Query("SELECT * FROM reminders WHERE status = :status ORDER BY anchor_epoch_millis ASC, id ASC")
+    @Query("SELECT * FROM reminders ORDER BY anchor_epoch_millis ASC, id ASC")
+    fun observeAll(): Flow<List<Reminder>>
 
     @Query("SELECT * FROM reminders WHERE status = :status ORDER BY anchor_epoch_millis ASC, id ASC")
     fun observeByStatus(status: ReminderStatus): Flow<List<Reminder>>
