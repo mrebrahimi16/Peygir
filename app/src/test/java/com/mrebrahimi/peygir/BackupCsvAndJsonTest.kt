@@ -24,8 +24,8 @@ class BackupCsvAndJsonTest {
         val sub = Subtag(2L, 1L, "غلات", 0)
         val purchase = Purchase(
             id = 1L,
-            itemName = "برنج، ممتاز",
-            itemKey = "برنج، ممتاز",
+            itemName = "برنج, ممتاز",
+            itemKey = "برنج, ممتاز",
             majorTagId = 1L,
             subtagId = 2L,
             quantity = 5.0,
