@@ -74,15 +74,15 @@ class RecurrenceEngineTest {
 
     @Test
     fun yearlyLeapEsfand30ClampingAndRecovery() {
-        // 1403 is leap (30 Esfand), 1404 is non-leap (29 Esfand), 1407 is leap (30 Esfand)
+        // 1403 is leap (30 Esfand), 1404 is non-leap (29 Esfand), 1408 is the next leap year (30 Esfand)
         val r = makeReminder(jy = 1403, jm = 12, jd = 30, interval = 1, unit = RepeatUnit.YEAR)
         val occ0 = RecurrenceEngine.occurrenceAtIndex(r, 0, tehran)!!
         val occ1 = RecurrenceEngine.occurrenceAtIndex(r, 1, tehran)!!
-        val occ4 = RecurrenceEngine.occurrenceAtIndex(r, 4, tehran)!!
+        val occ5 = RecurrenceEngine.occurrenceAtIndex(r, 5, tehran)!!
 
         assertEquals(JalaliDate(1403, 12, 30), JalaliDate.fromEpochMillis(occ0.toEpochMilli(), tehran))
         assertEquals(JalaliDate(1404, 12, 29), JalaliDate.fromEpochMillis(occ1.toEpochMilli(), tehran))
-        assertEquals(JalaliDate(1407, 12, 30), JalaliDate.fromEpochMillis(occ4.toEpochMilli(), tehran))
+        assertEquals(JalaliDate(1408, 12, 30), JalaliDate.fromEpochMillis(occ5.toEpochMilli(), tehran))
     }
 
     @Test
