@@ -132,7 +132,6 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun getById(id: Long): Reminder?
 
-    @Query("SELECT * FROM reminders WHERE status = :status ORDER BY anchor_epoch_millis ASC, id ASC")
     @Query("SELECT * FROM reminders ORDER BY anchor_epoch_millis ASC, id ASC")
     fun observeAll(): Flow<List<Reminder>>
 
