@@ -119,10 +119,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         binding.btnPickDate.setOnClickListener {
             JalaliDatePickerDialog.show(requireContext(), selectedDate) { picked ->
                 selectedDate = picked
-                if (existing == null && !prefillName.isNullOrBlank()) {
-                binding.etItemName.setText(prefillName)
-            }
-            updateDateButtonText()
+                updateDateButtonText()
             }
         }
 
