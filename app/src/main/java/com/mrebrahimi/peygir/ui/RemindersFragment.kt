@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -12,12 +14,17 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.adviser.AdviserStateStore
+import com.mrebrahimi.peygir.adviser.AdviserSuggestion
+import com.mrebrahimi.peygir.adviser.SmartAdviserEngine
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderSource
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
 import com.mrebrahimi.peygir.data.RepeatUnit
@@ -38,6 +45,7 @@ class RemindersFragment : Fragment() {
     private var allReminders: List<Reminder> = emptyList()
     private var filterMode: FilterMode = FilterMode.ALL_ACTIVE
     private lateinit var adapter: ReminderListAdapter
+    private lateinit var adviserStore: AdviserStateStore
 
     private enum class FilterMode { ALL_ACTIVE, SHOPPING, EVENTS, DONE }
 
@@ -53,6 +61,7 @@ class RemindersFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        adviserStore = AdviserStateStore(requireContext())
         adapter = ReminderListAdapter(
             onClick = { reminder ->
                 ReminderSheetDialogFragment.newInstance(reminder.id)
@@ -82,8 +91,112 @@ class RemindersFragment : Fragment() {
                 db.reminderDao().observeAll().collect { list ->
                     allReminders = list
                     applyFilter()
+                    refreshAdviser()
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshAdviser()
+    }
+
+    private fun refreshAdviser() {
+        if (_binding == null) return
+        val db = (requireContext().applicationContext as PeygirApp).database
+        viewLifecycleOwner.lifecycleScope.launch {
+            val purchases = withContext(Dispatchers.IO) { db.purchaseDao().getAllOrdered() }
+            if (_binding == null) return@launch
+            val suggestions = SmartAdviserEngine.generateSuggestions(
+                purchases = purchases,
+                reminders = allReminders,
+                today = JalaliDate.today(),
+                dismissedKeys = adviserStore.getDismissedKeys(),
+                snoozedUntilMap = adviserStore.getSnoozedUntilMap(),
+                nowMillis = System.currentTimeMillis(),
+                maxCount = 3
+            )
+            renderAdviserCard(suggestions)
+        }
+    }
+
+    private fun renderAdviserCard(suggestions: List<AdviserSuggestion>) {
+        if (_binding == null) return
+        if (suggestions.isEmpty()) {
+            binding.cardAdviser.visibility = View.GONE
+            return
+        }
+        binding.cardAdviser.visibility = View.VISIBLE
+        val container = binding.adviserListContainer
+        container.removeAllViews()
+        val ctx = requireContext()
+
+        for (s in suggestions) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 6, 0, 6)
+            }
+            val titleTv = TextView(ctx).apply {
+                text = "${s.itemName} — ${s.reasonText}"
+                textSize = 13f
+            }
+            val btnRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            val btnAdd = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                text = getString(R.string.adviser_btn_add)
+                setOnClickListener { acceptSuggestion(s) }
+            }
+            val btnSnooze = MaterialButton(ctx, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.adviser_btn_snooze)
+                setOnClickListener {
+                    adviserStore.snoozeKey(s.itemKey, System.currentTimeMillis() + 7L * 86_400_000L)
+                    refreshAdviser()
+                }
+            }
+            val btnDismiss = MaterialButton(ctx, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.adviser_btn_dismiss)
+                setOnClickListener {
+                    adviserStore.dismissKey(s.itemKey)
+                    refreshAdviser()
+                }
+            }
+            btnRow.addView(btnAdd)
+            btnRow.addView(btnSnooze)
+            btnRow.addView(btnDismiss)
+            row.addView(titleTv)
+            row.addView(btnRow)
+            container.addView(row)
+        }
+    }
+
+    private fun acceptSuggestion(s: AdviserSuggestion) {
+        val ctx = requireContext()
+        val db = (ctx.applicationContext as PeygirApp).database
+        val reminder = Reminder(
+            type = ReminderType.SHOPPING,
+            source = ReminderSource.PREDICTED,
+            title = s.itemName,
+            majorTagId = s.majorTagId,
+            subtagId = s.subtagId,
+            anchorEpochMillis = s.suggestedDate.toEpochMillis(9 * 60),
+            anchorJy = s.suggestedDate.year,
+            anchorJm = s.suggestedDate.month,
+            anchorJd = s.suggestedDate.day,
+            timeOfDayMinutes = 9 * 60,
+            repeatInterval = 1,
+            repeatUnit = RepeatUnit.NONE,
+            advanceOffsets = listOf(0),
+            status = ReminderStatus.PENDING,
+            note = s.reasonText
+        )
+        viewLifecycleOwner.lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val id = db.reminderDao().insert(reminder)
+                reminder.copy(id = id)
+            }
+            AlarmScheduler.scheduleNext(ctx, saved)
         }
     }
 
@@ -170,7 +283,6 @@ private class ReminderListAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val r = getItem(position)
-        val ctx = holder.itemView.context
 
         holder.binding.tvTitle.text = r.title
         holder.binding.tvTypeBadge.setText(

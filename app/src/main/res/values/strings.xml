@@ -129,4 +129,8 @@
     <string name="donut_center_count">%1$s خرید</string>
     <string name="trend_chart_title">روند ۶ ماه اخیر (امسال و پارسال)</string>
     <string name="trend_legend">سبز تیره: امسال  •  خاکستری: پارسال</string>
+    <string name="adviser_card_title">پیشنهاد هوشمند خرید</string>
+    <string name="adviser_btn_add">افزودن</string>
+    <string name="adviser_btn_snooze">بعداً (۷ روز)</string>
+    <string name="adviser_btn_dismiss">نادیده</string>
 </resources>

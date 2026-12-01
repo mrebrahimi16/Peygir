@@ -8,6 +8,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.adviser.AdviserStateStore
+import com.mrebrahimi.peygir.adviser.SmartAdviserEngine
+import com.mrebrahimi.peygir.core.JalaliDate
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -42,6 +45,32 @@ class WatchdogWorker(
                 }
             }
             AlarmScheduler.scheduleNext(applicationContext, reminder)
+        }
+
+        // Daily Smart Adviser scan
+        val today = JalaliDate.today()
+        val todayKey = today.formatNumeric(persianDigits = false)
+        val store = AdviserStateStore(applicationContext)
+        if (store.getLastWatchdogNotifyDay() != todayKey) {
+            val purchases = db.purchaseDao().getAllOrdered()
+            val suggestions = SmartAdviserEngine.generateSuggestions(
+                purchases = purchases,
+                reminders = active,
+                today = today,
+                dismissedKeys = store.getDismissedKeys(),
+                snoozedUntilMap = store.getSnoozedUntilMap(),
+                nowMillis = now.toEpochMilli(),
+                maxCount = 3
+            )
+            if (suggestions.isNotEmpty()) {
+                NotificationHelper.showReminderNotification(
+                    context = applicationContext,
+                    reminderId = -888L,
+                    title = applicationContext.getString(R.string.adviser_card_title),
+                    body = suggestions.joinToString("، ") { it.itemName }
+                )
+                store.setLastWatchdogNotifyDay(todayKey)
+            }
         }
 
         return Result.success()
