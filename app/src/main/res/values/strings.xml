@@ -8,6 +8,10 @@
     <string name="fab_add_cd">افزودن مورد جدید</string>
     <string name="placeholder_section">%1$s — به‌زودی</string>
 
+    <string name="add_chooser_title">افزودن مورد جدید</string>
+    <string name="add_chooser_purchase">ثبت خرید</string>
+    <string name="add_chooser_reminder">ثبت یادآور / رویداد</string>
+
     <string name="add_purchase_title">ثبت خرید جدید</string>
     <string name="edit_purchase_title">ویرایش خرید</string>
     <string name="hint_item_name">نام کالا یا هزینه</string>
@@ -20,6 +24,7 @@
     <string name="currency_toman">تومان</string>
     <string name="currency_rial">ریال</string>
     <string name="date_label_format">تاریخ: %1$s</string>
+    <string name="time_label_format">ساعت: %1$s</string>
     <string name="hint_note">یادداشت (اختیاری)</string>
     <string name="pick_jalali_date">انتخاب تاریخ شمسی</string>
 
@@ -39,7 +44,7 @@
     <string name="purchases_list_title">فهرست خریدها</string>
     <string name="search_purchases_hint">جستجو در نام کالا یا دسته…</string>
     <string name="purchases_empty">هنوز خریدی ثبت نشده است. با دکمه + اولین خرید را اضافه کنید.</string>
-    <string name="purchase_qty_unit">%1$s %2$s</string>
+
     <string name="purchase_tags_format">%1$s › %2$s</string>
 
     <string name="more_title">تنظیمات و امکانات</string>
@@ -50,4 +55,48 @@
     <string name="hint_tag_name">نام دسته</string>
     <string name="delete_tag_blocked">این دسته در خریدها استفاده شده و قابل حذف نیست.</string>
     <string name="delete_tag_confirm">آیا «%1$s» حذف شود؟</string>
+
+    <string name="add_reminder_title">ثبت یادآور یا رویداد</string>
+    <string name="edit_reminder_title">ویرایش یادآور</string>
+    <string name="reminder_type_shopping">نیاز خرید</string>
+    <string name="reminder_type_event">رویداد تقویم</string>
+    <string name="hint_reminder_title">عنوان یادآور یا رویداد</string>
+    <string name="label_repeat">تکرار</string>
+    <string name="hint_repeat_interval">هر چند</string>
+    <string name="hint_max_count">حداکثر تعداد تکرار (اختیاری)</string>
+    <string name="label_advance_notice">اعلان پیش‌درآمد</string>
+    <string name="offset_same_day">همان روز</string>
+    <string name="offset_1d">۱ روز قبل</string>
+    <string name="offset_3d">۳ روز قبل</string>
+    <string name="offset_1w">۱ هفته قبل</string>
+    <string name="delete_reminder_title">حذف یادآور</string>
+    <string name="delete_reminder_confirm">آیا یادآور «%1$s» حذف شود؟</string>
+
+    <string name="notif_channel_name">یادآورهای پیگیر</string>
+    <string name="notif_channel_desc">اعلان زمان‌بندی‌شده خریدها و رویدادها</string>
+    <string name="notif_missed_prefix">یادآور جاافتاده: %1$s</string>
+    <string name="notif_advance_body">یادآوری: %1$s روز مانده تا موعد</string>
+    <string name="notif_due_now">زمان یادآور فرا رسیده است</string>
+    <string name="notif_action_done">انجام شد</string>
+    <string name="notif_action_snooze_10m">۱۰ دقیقه</string>
+    <string name="notif_action_snooze_1h">۱ ساعت</string>
+
+    <string name="exact_alarm_dialog_title">مجوز زنگ دقیق لازم است</string>
+    <string name="exact_alarm_dialog_msg">برای اینکه یادآورها سر ساعت دقیق و بدون تاخیر نمایش داده شوند، مجوز «هشدارهای دقیق» (Alarms &amp; reminders) را در تنظیمات فعال کنید.</string>
+    <string name="open_settings">باز کردن تنظیمات</string>
+
+    <string name="reliable_notif_section">اعلان‌های دقیق و مطمئن</string>
+    <string name="notif_perm_status_ok">مجوز اعلان: فعال ✓</string>
+    <string name="notif_perm_status_missing">مجوز اعلان: غیرفعال ✗</string>
+    <string name="exact_alarm_status_ok">هشدار دقیق: فعال ✓</string>
+    <string name="exact_alarm_status_missing">هشدار دقیق: غیرفعال ✗</string>
+    <string name="btn_grant_notif">فعال‌سازی مجوز اعلان</string>
+    <string name="btn_grant_exact_alarm">تنظیم هشدار دقیق</string>
+    <string name="btn_battery_optimization">تنظیمات بهینه‌سازی باتری</string>
+    <string name="battery_oem_hint">در گوشی‌های شیائومی، سامسونگ و هوآوی برای جلوگیری از تاخیر اعلان، برنامه را در حالت «بدون محدودیت باتری» (Unrestricted) قرار دهید.</string>
+    <string name="btn_debug_test_notif">تست اعلان در ۱ دقیقه (Debug)</string>
+    <string name="debug_test_scheduled">اعلان تست برای ۱ دقیقه دیگر تنظیم شد</string>
+    <string name="debug_test_need_exact">ابتدا مجوز هشدار دقیق را فعال کنید</string>
+    <string name="debug_test_notif_title">تست یادآور پیگیر</string>
+    <string name="debug_test_notif_body">اعلان دقیق با موفقیت سر وقت اجرا شد!</string>
 </resources>
