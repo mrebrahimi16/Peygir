@@ -144,7 +144,7 @@ class RemindersFragment : Fragment() {
             val btnRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            val btnAdd = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+            val btnAdd = MaterialButton(ctx).apply {
                 text = getString(R.string.adviser_btn_add)
                 setOnClickListener { acceptSuggestion(s) }
             }
