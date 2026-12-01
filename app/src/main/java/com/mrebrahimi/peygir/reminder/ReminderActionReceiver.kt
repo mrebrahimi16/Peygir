@@ -17,6 +17,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val reminderId = intent.getLongExtra(NotificationHelper.EXTRA_REMINDER_ID, -1L)
         if (reminderId <= 0L) return
 
+        AlarmRinger.stop()
         NotificationManagerCompat.from(context).cancel(reminderId.toInt())
 
         val pendingResult = goAsync()
