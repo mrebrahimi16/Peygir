@@ -74,6 +74,13 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         )
 
         val purchaseId = arguments?.getLong(ARG_PURCHASE_ID, -1L) ?: -1L
+        val prefillName = arguments?.getString(ARG_PREFILL_NAME)
+        val prefillJy = arguments?.getInt(ARG_JY, -1) ?: -1
+        val prefillJm = arguments?.getInt(ARG_JM, -1) ?: -1
+        val prefillJd = arguments?.getInt(ARG_JD, -1) ?: -1
+        if (purchaseId <= 0L && prefillJy > 0 && prefillJm in 1..12 && prefillJd in 1..31) {
+            selectedDate = JalaliDate(prefillJy, prefillJm, prefillJd)
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             withContext(Dispatchers.IO) {
@@ -102,6 +109,9 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.btnDelete.visibility = View.VISIBLE
             }
 
+            if (existing == null && !prefillName.isNullOrBlank()) {
+                binding.etItemName.setText(prefillName)
+            }
             updateDateButtonText()
             setupMajorSpinner()
         }
@@ -109,7 +119,10 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         binding.btnPickDate.setOnClickListener {
             JalaliDatePickerDialog.show(requireContext(), selectedDate) { picked ->
                 selectedDate = picked
-                updateDateButtonText()
+                if (existing == null && !prefillName.isNullOrBlank()) {
+                binding.etItemName.setText(prefillName)
+            }
+            updateDateButtonText()
             }
         }
 
@@ -293,11 +306,25 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
 
     companion object {
         private const val ARG_PURCHASE_ID = "purchase_id"
+        private const val ARG_PREFILL_NAME = "prefill_name"
+        private const val ARG_JY = "jy"
+        private const val ARG_JM = "jm"
+        private const val ARG_JD = "jd"
 
-        fun newInstance(purchaseId: Long? = null): PurchaseSheetDialogFragment {
+        fun newInstance(
+            purchaseId: Long? = null,
+            prefillName: String? = null,
+            date: JalaliDate? = null
+        ): PurchaseSheetDialogFragment {
             return PurchaseSheetDialogFragment().apply {
                 arguments = Bundle().apply {
                     if (purchaseId != null) putLong(ARG_PURCHASE_ID, purchaseId)
+                    if (!prefillName.isNullOrBlank()) putString(ARG_PREFILL_NAME, prefillName)
+                    if (date != null) {
+                        putInt(ARG_JY, date.year)
+                        putInt(ARG_JM, date.month)
+                        putInt(ARG_JD, date.day)
+                    }
                 }
             }
         }

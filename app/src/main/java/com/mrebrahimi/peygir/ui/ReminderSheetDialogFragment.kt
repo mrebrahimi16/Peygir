@@ -71,6 +71,12 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         val reminderId = arguments?.getLong(ARG_REMINDER_ID, -1L) ?: -1L
+        val prefillJy = arguments?.getInt(ARG_JY, -1) ?: -1
+        val prefillJm = arguments?.getInt(ARG_JM, -1) ?: -1
+        val prefillJd = arguments?.getInt(ARG_JD, -1) ?: -1
+        if (reminderId <= 0L && prefillJy > 0 && prefillJm in 1..12 && prefillJd in 1..31) {
+            selectedDate = JalaliDate(prefillJy, prefillJm, prefillJd)
+        }
         val db = (requireContext().applicationContext as PeygirApp).database
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -260,11 +266,22 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
 
     companion object {
         private const val ARG_REMINDER_ID = "reminder_id"
+        private const val ARG_JY = "jy"
+        private const val ARG_JM = "jm"
+        private const val ARG_JD = "jd"
 
-        fun newInstance(reminderId: Long? = null): ReminderSheetDialogFragment {
+        fun newInstance(
+            reminderId: Long? = null,
+            date: JalaliDate? = null
+        ): ReminderSheetDialogFragment {
             return ReminderSheetDialogFragment().apply {
                 arguments = Bundle().apply {
                     if (reminderId != null) putLong(ARG_REMINDER_ID, reminderId)
+                    if (date != null) {
+                        putInt(ARG_JY, date.year)
+                        putInt(ARG_JM, date.month)
+                        putInt(ARG_JD, date.day)
+                    }
                 }
             }
         }
