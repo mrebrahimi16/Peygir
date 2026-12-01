@@ -28,7 +28,9 @@ jobs:
           gradle-version: "8.7"
 
       - name: Run unit tests and assemble Debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+        run: |
+          gradle testDebugUnitTest assembleDebug --no-daemon
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -88,7 +90,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          gradle assembleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Release APK
         if: steps.check_secrets.outputs.has_secrets == 'true'
