@@ -133,4 +133,17 @@
     <string name="adviser_btn_add">افزودن</string>
     <string name="adviser_btn_snooze">بعداً (۷ روز)</string>
     <string name="adviser_btn_dismiss">نادیده</string>
+    <string name="settings_display_section">واحد پول و پیش‌فرض‌ها</string>
+    <string name="label_default_unit">واحد پیش‌فرض خرید</string>
+    <string name="backup_section_title">پشتیبان‌گیری و خروجی</string>
+    <string name="btn_backup_db">پشتیبان‌گیری دیتابیس (.db)</string>
+    <string name="btn_restore_db">بازیابی دیتابیس (.db)</string>
+    <string name="btn_export_json">خروجی JSON</string>
+    <string name="btn_import_json">بازیابی JSON</string>
+    <string name="btn_export_csv">خروجی اکسل (CSV)</string>
+    <string name="restore_confirm_title">بازیابی اطلاعات</string>
+    <string name="restore_confirm_msg">اطلاعات فعلی جایگزین فایل پشتیبان می‌شود و یادآورها دوباره زمان‌بندی می‌شوند. ادامه می‌دهید؟</string>
+    <string name="export_success">فایل با موفقیت ذخیره شد ✓</string>
+    <string name="restore_success">بازیابی انجام شد و یادآورها تنظیم شدند ✓</string>
+    <string name="backup_error_fmt">خطا: %1$s</string>
 </resources>

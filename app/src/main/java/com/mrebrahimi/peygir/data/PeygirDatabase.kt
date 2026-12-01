@@ -28,6 +28,14 @@ abstract class PeygirDatabase : RoomDatabase() {
     abstract fun purchaseDao(): PurchaseDao
     abstract fun reminderDao(): ReminderDao
 
+    fun checkpointWal() {
+        openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getInt(0)
+            }
+        }
+    }
+
     companion object {
         const val DB_NAME = "peygir.db"
 
@@ -39,6 +47,13 @@ abstract class PeygirDatabase : RoomDatabase() {
         fun getInstance(context: Context): PeygirDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+
+        fun closeAndReset() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
             }
         }
 

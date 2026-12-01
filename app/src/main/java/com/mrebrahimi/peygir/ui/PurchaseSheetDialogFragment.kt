@@ -109,6 +109,9 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.btnDelete.visibility = View.VISIBLE
             }
 
+            if (existing == null) {
+                binding.etUnit.setText(prefs.defaultUnit, false)
+            }
             if (existing == null && !prefillName.isNullOrBlank()) {
                 binding.etItemName.setText(prefillName)
             }
