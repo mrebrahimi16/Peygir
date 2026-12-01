@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "ir.peygir.app"
+    namespace = "com.ebrahimi.peygir"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "ir.peygir.app"
+        applicationId = "com.ebrahimi.peygir"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
