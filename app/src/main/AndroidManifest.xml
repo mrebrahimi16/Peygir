@@ -40,25 +40,9 @@
             android:name=".reminder.ReminderReceiver"
             android:exported="false" />
 
-        <activity
-            android:name=".reminder.AlarmActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true" />
-
         <receiver
             android:name=".reminder.ReminderActionReceiver"
             android:exported="false" />
-
-        <activity
-            android:name=".reminder.AlarmActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true" />
 
         <receiver
             android:name=".reminder.RescheduleReceiver"
