@@ -64,6 +64,7 @@
         android:id="@+id/rv_calendar_grid"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layoutDirection="rtl"
         android:paddingHorizontal="8dp" />
 
     <com.google.android.material.card.MaterialCardView
@@ -94,6 +95,7 @@
                     android:id="@+id/day_details_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layoutDirection="rtl"
                     android:orientation="vertical"
                     android:paddingBottom="56dp" />
             </ScrollView>
