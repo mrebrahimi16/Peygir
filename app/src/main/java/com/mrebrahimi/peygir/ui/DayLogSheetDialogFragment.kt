@@ -1,5 +1,6 @@
 package com.mrebrahimi.peygir.ui
 
+import android.app.TimePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -10,11 +11,15 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.databinding.SheetDayLogBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 
 class DayLogSheetDialogFragment : BottomSheetDialogFragment() {
 
@@ -23,6 +28,7 @@ class DayLogSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var editingLog: DayLog? = null
     private var selectedDate: JalaliDate = JalaliDate.today()
+    private var selectedTimeMinutes: Int = LocalTime.now().let { it.hour * 60 + it.minute }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -57,24 +63,39 @@ class DayLogSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.etTitle.setText(existing.title)
                 binding.etNote.setText(existing.note)
                 selectedDate = JalaliDate(existing.jy, existing.jm, existing.jd)
+                val localTime = Instant.ofEpochMilli(existing.epochMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalTime()
+                selectedTimeMinutes = localTime.hour * 60 + localTime.minute
                 binding.btnDelete.visibility = View.VISIBLE
             }
-            updateDateButton()
+            updateDateAndTimeButtons()
         }
 
         binding.btnPickDate.setOnClickListener {
             JalaliDatePickerDialog.show(requireContext(), selectedDate) { picked ->
                 selectedDate = picked
-                updateDateButton()
+                updateDateAndTimeButtons()
             }
+        }
+
+        binding.btnPickTime.setOnClickListener {
+            val h = selectedTimeMinutes / 60
+            val m = selectedTimeMinutes % 60
+            TimePickerDialog(requireContext(), { _, hourOfDay, minute ->
+                selectedTimeMinutes = hourOfDay * 60 + minute
+                updateDateAndTimeButtons()
+            }, h, m, true).show()
         }
 
         binding.btnSave.setOnClickListener { saveLog() }
         binding.btnDelete.setOnClickListener { confirmDelete() }
     }
 
-    private fun updateDateButton() {
-        binding.btnPickDate.text = getString(R.string.date_label_format, selectedDate.formatLong())
+    private fun updateDateAndTimeButtons() {
+        binding.btnPickDate.text = getString(R.string.date_label_format, selectedDate.formatNumeric())
+        val rawTime = "%02d:%02d".format(selectedTimeMinutes / 60, selectedTimeMinutes % 60)
+        binding.btnPickTime.text = getString(R.string.time_label_format, PersianText.toPersianDigits(rawTime))
     }
 
     private fun saveLog() {
@@ -90,7 +111,7 @@ class DayLogSheetDialogFragment : BottomSheetDialogFragment() {
             id = editingLog?.id ?: 0L,
             title = title,
             note = note,
-            epochMillis = selectedDate.toEpochMillis(12 * 60),
+            epochMillis = selectedDate.toEpochMillis(selectedTimeMinutes),
             jy = selectedDate.year,
             jm = selectedDate.month,
             jd = selectedDate.day

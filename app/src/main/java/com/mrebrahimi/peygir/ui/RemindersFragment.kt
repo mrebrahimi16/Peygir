@@ -285,9 +285,15 @@ private class ReminderListAdapter(
         val r = getItem(position)
 
         holder.binding.tvTitle.text = r.title
-        holder.binding.tvTypeBadge.setText(
-            if (r.type == ReminderType.EVENT) R.string.reminder_type_event else R.string.reminder_type_shopping
-        )
+        if (r.source == ReminderSource.PREDICTED) {
+            holder.binding.tvTypeBadge.setText(R.string.badge_predicted_item)
+            holder.binding.tvTypeBadge.setTextColor(0xFFB45309.toInt())
+        } else {
+            holder.binding.tvTypeBadge.setText(
+                if (r.type == ReminderType.SHOPPING) R.string.reminder_type_shopping else R.string.reminder_type_event
+            )
+            holder.binding.tvTypeBadge.setTextColor(0xFF135B57.toInt())
+        }
 
         val now = Instant.now()
         val nextOcc = RecurrenceEngine.nextOccurrence(r, now.minusSeconds(86400))

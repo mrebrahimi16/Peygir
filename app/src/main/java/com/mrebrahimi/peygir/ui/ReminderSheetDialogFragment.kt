@@ -88,11 +88,7 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
             val existing = editingReminder
             if (existing != null) {
                 binding.sheetTitle.setText(R.string.edit_reminder_title)
-                if (existing.type == ReminderType.EVENT) {
-                    binding.rbEvent.isChecked = true
-                } else {
-                    binding.rbShopping.isChecked = true
-                }
+
                 binding.etTitle.setText(existing.title)
                 selectedDate = JalaliDate(existing.anchorJy, existing.anchorJm, existing.anchorJd)
                 selectedTimeMinutes = existing.timeOfDayMinutes
@@ -183,7 +179,7 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
             if (binding.cbOffset7.isChecked) add(7)
         }.ifEmpty { listOf(0) }
 
-        val type = if (binding.rbEvent.isChecked) ReminderType.EVENT else ReminderType.SHOPPING
+        val type = editingReminder?.type ?: ReminderType.EVENT
         val note = binding.etNote.text?.toString()?.trim().orEmpty()
         val anchorEpoch = selectedDate.toEpochMillis(selectedTimeMinutes)
 
