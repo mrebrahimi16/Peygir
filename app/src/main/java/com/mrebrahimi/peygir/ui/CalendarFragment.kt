@@ -2,10 +2,13 @@ package com.mrebrahimi.peygir.ui
 
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,9 +24,12 @@ import com.mrebrahimi.peygir.core.MoneyFormatter
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Purchase
+import com.mrebrahimi.peygir.data.PurchaseItemStatus
 import com.mrebrahimi.peygir.data.Reminder
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
+import com.mrebrahimi.peygir.data.ShoppingTrip
+import com.mrebrahimi.peygir.data.TripStatus
 import com.mrebrahimi.peygir.databinding.FragmentCalendarBinding
 import com.mrebrahimi.peygir.databinding.ItemCalendarDayBinding
 import com.mrebrahimi.peygir.reminder.RecurrenceEngine
@@ -48,6 +54,7 @@ class CalendarFragment : Fragment() {
     private var monthPurchases: List<Purchase> = emptyList()
     private var allReminders: List<Reminder> = emptyList()
     private var monthDayLogs: List<DayLog> = emptyList()
+    private var allTrips: List<ShoppingTrip> = emptyList()
     private var monthObserveJob: Job? = null
 
     private lateinit var dayAdapter: CalendarDayAdapter
@@ -71,6 +78,7 @@ class CalendarFragment : Fragment() {
             renderGrid()
             renderSelectedDay()
         }
+        ViewCompat.setLayoutDirection(binding.rvCalendarGrid, ViewCompat.LAYOUT_DIRECTION_RTL)
         binding.rvCalendarGrid.layoutManager = GridLayoutManager(requireContext(), 7)
         binding.rvCalendarGrid.adapter = dayAdapter
 
@@ -106,13 +114,19 @@ class CalendarFragment : Fragment() {
                 combine(
                     db.purchaseDao().observeByJalaliMonth(currentYear, currentMonth),
                     db.reminderDao().observeAll(),
-                    db.dayLogDao().observeByJalaliMonth(currentYear, currentMonth)
-                ) { purchases, reminders, logs ->
-                    Triple(purchases, reminders, logs)
-                }.collect { (purchases, reminders, logs) ->
-                    monthPurchases = purchases
-                    allReminders = reminders
-                    monthDayLogs = logs
+                    db.dayLogDao().observeByJalaliMonth(currentYear, currentMonth),
+                    db.shoppingTripDao().observeAll()
+                ) { purchases, reminders, logs, trips ->
+                    listOf(purchases, reminders, logs, trips)
+                }.collect { tuple ->
+                    @Suppress("UNCHECKED_CAST")
+                    monthPurchases = tuple[0] as List<Purchase>
+                    @Suppress("UNCHECKED_CAST")
+                    allReminders = tuple[1] as List<Reminder>
+                    @Suppress("UNCHECKED_CAST")
+                    monthDayLogs = tuple[2] as List<DayLog>
+                    @Suppress("UNCHECKED_CAST")
+                    allTrips = tuple[3] as List<ShoppingTrip>
                     renderGrid()
                     renderSelectedDay()
                 }
@@ -150,7 +164,8 @@ class CalendarFragment : Fragment() {
             }
         }
 
-        val purchaseDays = monthPurchases.map { it.jd }.toSet()
+        val tripDays = allTrips.filter { it.jy == currentYear && it.jm == currentMonth }.map { it.jd }
+        val purchaseDays = (monthPurchases.map { it.jd } + tripDays).toSet()
         val logDays = monthDayLogs.map { it.jd }.toSet()
         val holidayDays = JalaliHolidays.forMonth(currentMonth).map { it.day }.toMutableSet()
         holidayDays.addAll(loadAssetHolidayDays(currentYear, currentMonth))
@@ -182,11 +197,18 @@ class CalendarFragment : Fragment() {
         val container = binding.dayDetailsContainer
         container.removeAllViews()
         val ctx = requireContext()
+        val dotSizePx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, 9f, resources.displayMetrics
+        ).toInt()
+        val dotGapPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, 10f, resources.displayMetrics
+        ).toInt()
 
-        fun addDetailRow(text: String, onClick: (() -> Unit)? = null) {
-            val tv = TextView(ctx).apply {
-                this.text = text
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+        fun addDetailRow(dotRes: Int?, text: String, onClick: (() -> Unit)? = null) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                gravity = Gravity.CENTER_VERTICAL
                 setPadding(8, 12, 8, 12)
                 if (onClick != null) {
                     val outValue = TypedValue()
@@ -197,20 +219,37 @@ class CalendarFragment : Fragment() {
                     setOnClickListener { onClick() }
                 }
             }
-            container.addView(tv)
+            if (dotRes != null) {
+                val dot = View(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams(dotSizePx, dotSizePx).apply {
+                        marginEnd = dotGapPx
+                    }
+                    setBackgroundResource(dotRes)
+                }
+                row.addView(dot)
+            }
+            val tv = TextView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                this.text = text
+                textDirection = View.TEXT_DIRECTION_RTL
+                gravity = Gravity.START
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+            }
+            row.addView(tv)
+            container.addView(row)
         }
 
         val holidays = JalaliHolidays.forDate(selectedDate.month, selectedDate.day)
-        holidays.forEach { addDetailRow("🟠 ${it.title}") }
+        holidays.forEach { addDetailRow(R.drawable.bg_dot_event, it.title) }
 
         val dayReminders = allReminders.filter { r ->
             r.status != ReminderStatus.DISMISSED &&
                 RecurrenceEngine.occurrencesBetween(r, dayStart, dayEnd, zone).isNotEmpty()
         }
         for (r in dayReminders) {
-            val icon = if (r.type == ReminderType.SHOPPING) "🔵" else "🟠"
+            val dotRes = if (r.type == ReminderType.SHOPPING) R.drawable.bg_dot_shopping else R.drawable.bg_dot_event
             val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
-            addDetailRow("$icon ${r.title} (${PersianText.toPersianDigits(timeRaw)})") {
+            addDetailRow(dotRes, "${r.title} (${PersianText.toPersianDigits(timeRaw)})") {
                 ReminderSheetDialogFragment.newInstance(reminderId = r.id)
                     .show(parentFragmentManager, "edit_reminder")
             }
@@ -221,33 +260,50 @@ class CalendarFragment : Fragment() {
             val lt = Instant.ofEpochMilli(log.epochMillis).atZone(zone).toLocalTime()
             val timeStr = PersianText.toPersianDigits("%02d:%02d".format(lt.hour, lt.minute))
             val notePart = if (log.note.isNotBlank()) " — ${log.note}" else ""
-            addDetailRow("📝 ${log.title} ($timeStr)$notePart") {
+            addDetailRow(R.drawable.bg_dot_event, "📝 ${log.title} ($timeStr)$notePart") {
                 DayLogSheetDialogFragment.newInstance(logId = log.id)
                     .show(parentFragmentManager, "edit_day_log")
             }
         }
 
         val dayPurchases = monthPurchases.filter { it.jd == selectedDate.day }
-        for (p in dayPurchases) {
+        val dayTrips = allTrips.filter {
+            it.jy == selectedDate.year && it.jm == selectedDate.month && it.jd == selectedDate.day
+        }
+        val tripIds = (dayTrips.map { it.id } + dayPurchases.mapNotNull { it.tripId }).distinct()
+        for (tripId in tripIds) {
+            val trip = allTrips.firstOrNull { it.id == tripId }
+            val itemsInTrip = dayPurchases.filter { it.tripId == tripId }
+            val boughtTotal = itemsInTrip
+                .filter { it.itemStatus == PurchaseItemStatus.BOUGHT.name }
+                .sumOf { it.totalPriceRial }
+            val priceLabel = when {
+                boughtTotal > 0L -> MoneyFormatter.format(boughtTotal, prefs.currencyDisplay)
+                trip?.tripStatus == TripStatus.PLANNED.name -> getString(R.string.trip_status_planned)
+                else -> getString(R.string.price_unassigned)
+            }
+            val title = trip?.title?.ifBlank { getString(R.string.nav_shop) } ?: getString(R.string.nav_shop)
+            addDetailRow(R.drawable.bg_dot_purchase, "$title — $priceLabel") {
+                ShoppingTripSheetDialogFragment.newInstance(tripId = tripId)
+                    .show(parentFragmentManager, "edit_trip")
+            }
+        }
+
+        val standalonePurchases = dayPurchases.filter { it.tripId == null }
+        for (p in standalonePurchases) {
             val price = if (p.totalPriceRial > 0L) {
                 MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
             } else {
                 getString(R.string.price_unassigned)
             }
-            addDetailRow("🟢 ${p.itemName} — $price") {
-                val tripId = p.tripId
-                if (tripId != null) {
-                    ShoppingTripSheetDialogFragment.newInstance(tripId = tripId)
-                        .show(parentFragmentManager, "edit_trip")
-                } else {
-                    PurchaseSheetDialogFragment.newInstance(purchaseId = p.id)
-                        .show(parentFragmentManager, "edit_purchase")
-                }
+            addDetailRow(R.drawable.bg_dot_purchase, "${p.itemName} — $price") {
+                PurchaseSheetDialogFragment.newInstance(purchaseId = p.id)
+                    .show(parentFragmentManager, "edit_purchase")
             }
         }
 
         if (container.childCount == 0) {
-            addDetailRow(getString(R.string.calendar_day_empty))
+            addDetailRow(null, getString(R.string.calendar_day_empty))
         }
     }
 
