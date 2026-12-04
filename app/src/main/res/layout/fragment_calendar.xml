@@ -78,34 +78,11 @@
             android:orientation="vertical"
             android:padding="12dp">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/tv_selected_day"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tv_selected_day"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textAppearance="?attr/textAppearanceTitleSmall" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_quick_purchase"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:text="@string/quick_add_purchase" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_quick_reminder"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/quick_add_reminder" />
-            </LinearLayout>
+                android:textAppearance="?attr/textAppearanceTitleSmall" />
 
             <ScrollView
                 android:layout_width="match_parent"

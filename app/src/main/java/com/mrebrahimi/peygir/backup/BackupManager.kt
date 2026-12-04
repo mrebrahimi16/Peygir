@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.PeygirDatabase
 import com.mrebrahimi.peygir.data.Purchase
@@ -23,7 +24,8 @@ data class BackupBundle(
     val majorTags: List<MajorTag>,
     val subtags: List<Subtag>,
     val purchases: List<Purchase>,
-    val reminders: List<Reminder>
+    val reminders: List<Reminder>,
+    val dayLogs: List<DayLog> = emptyList()
 )
 
 object BackupManager {
@@ -80,7 +82,8 @@ object BackupManager {
             majorTags = db.tagDao().getAllMajorTags(),
             subtags = db.tagDao().getAllSubtags(),
             purchases = db.purchaseDao().getAllOrdered(),
-            reminders = db.reminderDao().getAll()
+            reminders = db.reminderDao().getAll(),
+            dayLogs = db.dayLogDao().getAll()
         )
         val json = toJsonString(bundle)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -101,6 +104,7 @@ object BackupManager {
             bundle.subtags.forEach { db.tagDao().insertSubtag(it) }
             bundle.purchases.forEach { db.purchaseDao().insert(it) }
             bundle.reminders.forEach { db.reminderDao().insert(it) }
+            bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -221,6 +225,20 @@ object BackupManager {
         }
         root.put("reminders", remindersArr)
 
+        val logsArr = JSONArray()
+        for (l in bundle.dayLogs) {
+            logsArr.put(JSONObject().apply {
+                put("id", l.id)
+                put("title", l.title)
+                put("note", l.note)
+                put("epochMillis", l.epochMillis)
+                put("jy", l.jy)
+                put("jm", l.jm)
+                put("jd", l.jd)
+            })
+        }
+        root.put("dayLogs", logsArr)
+
         return root.toString(2)
     }
 
@@ -298,6 +316,25 @@ object BackupManager {
             )
         }
 
-        return BackupBundle(majors, subs, purchases, reminders)
+        val dayLogs = mutableListOf<DayLog>()
+        val logsArr = root.optJSONArray("dayLogs")
+        if (logsArr != null) {
+            for (i in 0 until logsArr.length()) {
+                val o = logsArr.getJSONObject(i)
+                dayLogs.add(
+                    DayLog(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        note = o.optString("note", ""),
+                        epochMillis = o.getLong("epochMillis"),
+                        jy = o.getInt("jy"),
+                        jm = o.getInt("jm"),
+                        jd = o.getInt("jd")
+                    )
+                )
+            }
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders, dayLogs)
     }
 }

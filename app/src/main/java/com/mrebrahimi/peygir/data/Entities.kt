@@ -108,3 +108,20 @@ data class Reminder(
     @ColumnInfo(name = "last_fired_epoch_millis") val lastFiredEpochMillis: Long? = null,
     val note: String = ""
 )
+
+@Entity(
+    tableName = "day_logs",
+    indices = [
+        Index(value = ["jy", "jm", "jd"]),
+        Index(value = ["epoch_millis"])
+    ]
+)
+data class DayLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val note: String = "",
+    @ColumnInfo(name = "epoch_millis") val epochMillis: Long,
+    val jy: Int,
+    val jm: Int,
+    val jd: Int
+)

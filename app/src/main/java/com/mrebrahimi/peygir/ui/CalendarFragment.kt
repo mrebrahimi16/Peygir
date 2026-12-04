@@ -17,6 +17,7 @@ import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.JalaliHolidays
 import com.mrebrahimi.peygir.core.MoneyFormatter
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Purchase
 import com.mrebrahimi.peygir.data.Reminder
 import com.mrebrahimi.peygir.data.ReminderStatus
@@ -44,9 +45,12 @@ class CalendarFragment : Fragment() {
 
     private var monthPurchases: List<Purchase> = emptyList()
     private var allReminders: List<Reminder> = emptyList()
+    private var monthDayLogs: List<DayLog> = emptyList()
     private var monthObserveJob: Job? = null
 
     private lateinit var dayAdapter: CalendarDayAdapter
+
+    fun getSelectedJalaliDate(): JalaliDate = selectedDate
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -77,16 +81,6 @@ class CalendarFragment : Fragment() {
             subscribeMonth()
         }
 
-        binding.btnQuickPurchase.setOnClickListener {
-            PurchaseSheetDialogFragment.newInstance(date = selectedDate)
-                .show(parentFragmentManager, "cal_add_purchase")
-        }
-
-        binding.btnQuickReminder.setOnClickListener {
-            ReminderSheetDialogFragment.newInstance(date = selectedDate)
-                .show(parentFragmentManager, "cal_add_reminder")
-        }
-
         subscribeMonth()
     }
 
@@ -109,12 +103,14 @@ class CalendarFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
                     db.purchaseDao().observeByJalaliMonth(currentYear, currentMonth),
-                    db.reminderDao().observeAll()
-                ) { purchases, reminders ->
-                    purchases to reminders
-                }.collect { (purchases, reminders) ->
+                    db.reminderDao().observeAll(),
+                    db.dayLogDao().observeByJalaliMonth(currentYear, currentMonth)
+                ) { purchases, reminders, logs ->
+                    Triple(purchases, reminders, logs)
+                }.collect { (purchases, reminders, logs) ->
                     monthPurchases = purchases
                     allReminders = reminders
+                    monthDayLogs = logs
                     renderGrid()
                     renderSelectedDay()
                 }
@@ -153,6 +149,7 @@ class CalendarFragment : Fragment() {
         }
 
         val purchaseDays = monthPurchases.map { it.jd }.toSet()
+        val logDays = monthDayLogs.map { it.jd }.toSet()
         val holidayDays = JalaliHolidays.forMonth(currentMonth).map { it.day }.toMutableSet()
         holidayDays.addAll(loadAssetHolidayDays(currentYear, currentMonth))
 
@@ -166,7 +163,7 @@ class CalendarFragment : Fragment() {
                     isSelected = (currentYear == selectedDate.year && currentMonth == selectedDate.month && d == selectedDate.day),
                     hasPurchase = purchaseDays.contains(d),
                     hasShopping = shoppingDays.contains(d),
-                    hasEvent = eventDays.contains(d) || holidayDays.contains(d)
+                    hasEvent = eventDays.contains(d) || holidayDays.contains(d) || logDays.contains(d)
                 )
             )
         }
@@ -193,6 +190,12 @@ class CalendarFragment : Fragment() {
             val icon = if (r.type == ReminderType.SHOPPING) "🔵" else "🟠"
             val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
             lines.add("$icon ${r.title} (${PersianText.toPersianDigits(timeRaw)})")
+        }
+
+        val dayLogs = monthDayLogs.filter { it.jd == selectedDate.day }
+        for (log in dayLogs) {
+            val notePart = if (log.note.isNotBlank()) " — ${log.note}" else ""
+            lines.add("📝 ${log.title}$notePart")
         }
 
         val dayPurchases = monthPurchases.filter { it.jd == selectedDate.day }
