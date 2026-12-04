@@ -152,7 +152,7 @@ class ShopFragment : Fragment() {
         binding.tvShopAdvisorReason.text = first.reasonText
         binding.btnAdvisorAdd.setOnClickListener { addSuggestionToList(first) }
         binding.btnAdvisorNotNow.setOnClickListener {
-            adviserStore.snooze(first.itemKey, System.currentTimeMillis() + 24L * 60L * 60L * 1000L)
+            adviserStore.snoozeKey(first.itemKey, System.currentTimeMillis() + 24L * 60L * 60L * 1000L)
             renderAdvisor()
         }
     }
