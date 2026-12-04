@@ -19,9 +19,10 @@ import kotlinx.coroutines.launch
         Purchase::class,
         Reminder::class,
         DayLog::class,
-        NoteEntry::class
+        NoteEntry::class,
+        ShoppingTrip::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -31,6 +32,7 @@ abstract class PeygirDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun dayLogDao(): DayLogDao
     abstract fun noteDao(): NoteDao
+    abstract fun shoppingTripDao(): ShoppingTripDao
 
     fun checkpointWal() {
         openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
@@ -82,7 +84,30 @@ abstract class PeygirDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `shopping_trips` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `store_name` TEXT NOT NULL,
+                        `epoch_millis` INTEGER NOT NULL,
+                        `jy` INTEGER NOT NULL,
+                        `jm` INTEGER NOT NULL,
+                        `jd` INTEGER NOT NULL,
+                        `note` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shopping_trips_jy_jm_jd` ON `shopping_trips` (`jy`, `jm`, `jd`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shopping_trips_epoch_millis` ON `shopping_trips` (`epoch_millis`)")
+                db.execSQL("ALTER TABLE `purchases` ADD COLUMN `trip_id` INTEGER DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_purchases_trip_id` ON `purchases` (`trip_id`)")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         @Volatile
         private var INSTANCE: PeygirDatabase? = null

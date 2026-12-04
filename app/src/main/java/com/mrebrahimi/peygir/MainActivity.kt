@@ -20,6 +20,7 @@ import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
 import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
 import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
+import com.mrebrahimi.peygir.ui.ShoppingTripSheetDialogFragment
 
 class MainActivity : AppCompatActivity() {
 
@@ -61,7 +62,7 @@ class MainActivity : AppCompatActivity() {
                 .setTitle(R.string.add_chooser_title)
                 .setItems(options) { _, which ->
                     when (which) {
-                        0 -> PurchaseSheetDialogFragment.newInstance(date = activeDate)
+                        0 -> ShoppingTripSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_purchase")
                         1 -> ReminderSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_reminder")

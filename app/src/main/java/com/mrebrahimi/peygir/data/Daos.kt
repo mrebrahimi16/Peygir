@@ -119,6 +119,12 @@ interface PurchaseDao {
 
     @Query("SELECT * FROM purchases ORDER BY epoch_millis ASC")
     suspend fun getAllOrdered(): List<Purchase>
+
+    @Query("SELECT * FROM purchases WHERE trip_id = :tripId ORDER BY id ASC")
+    suspend fun getByTripId(tripId: Long): List<Purchase>
+
+    @Query("DELETE FROM purchases WHERE trip_id = :tripId")
+    suspend fun deleteByTripId(tripId: Long)
 }
 
 @Dao
@@ -188,4 +194,25 @@ interface NoteDao {
 
     @Query("SELECT * FROM notes ORDER BY updated_epoch_millis DESC, id DESC")
     suspend fun getAll(): List<NoteEntry>
+}
+
+@Dao
+interface ShoppingTripDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(trip: ShoppingTrip): Long
+
+    @Update
+    suspend fun update(trip: ShoppingTrip)
+
+    @Delete
+    suspend fun delete(trip: ShoppingTrip)
+
+    @Query("SELECT * FROM shopping_trips WHERE id = :id")
+    suspend fun getById(id: Long): ShoppingTrip?
+
+    @Query("SELECT * FROM shopping_trips ORDER BY epoch_millis DESC, id DESC")
+    fun observeAll(): Flow<List<ShoppingTrip>>
+
+    @Query("SELECT * FROM shopping_trips ORDER BY epoch_millis DESC, id DESC")
+    suspend fun getAll(): List<ShoppingTrip>
 }

@@ -25,7 +25,10 @@ import com.mrebrahimi.peygir.core.MoneyFormatter
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.PurchaseWithTags
+import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.Subtag
+import java.time.Instant
+import java.time.ZoneId
 import com.mrebrahimi.peygir.databinding.FragmentReportsBinding
 import com.mrebrahimi.peygir.databinding.ItemPurchaseBinding
 import com.mrebrahimi.peygir.reports.DateRangePreset
@@ -50,11 +53,14 @@ class ReportsFragment : Fragment() {
     private var selectedSubtagId: Long? = null
 
     private var allItems: List<PurchaseWithTags> = emptyList()
+    private var allTrips: List<ShoppingTrip> = emptyList()
+    private var showTripsMode: Boolean = false
     private var majorTags: List<MajorTag> = emptyList()
     private var subtags: List<Subtag> = emptyList()
     private var currentQuery: String = ""
 
     private lateinit var adapter: PurchaseAdapter
+    private lateinit var tripAdapter: TripAdapter
     private lateinit var prefs: AppPrefs
 
     override fun onCreateView(
@@ -80,6 +86,17 @@ class ReportsFragment : Fragment() {
                 confirmDelete(item)
             }
         )
+
+        tripAdapter = TripAdapter(prefs = prefs) { trip ->
+            ShoppingTripSheetDialogFragment.newInstance(tripId = trip.id)
+                .show(parentFragmentManager, "edit_trip")
+        }
+
+        binding.chipGroupListMode.setOnCheckedStateChangeListener { _, checkedIds ->
+            showTripsMode = checkedIds.firstOrNull() == R.id.chip_mode_trips
+            binding.rvPurchases.adapter = if (showTripsMode) tripAdapter else adapter
+            renderListOnly()
+        }
 
         binding.rvPurchases.layoutManager = LinearLayoutManager(requireContext())
         binding.rvPurchases.adapter = adapter
@@ -146,13 +163,19 @@ class ReportsFragment : Fragment() {
                 combine(
                     db.purchaseDao().observeAllWithTags(),
                     db.tagDao().observeMajorTags(),
-                    db.tagDao().observeAllSubtags()
-                ) { items, majors, subs ->
-                    Triple(items, majors, subs)
-                }.collect { (items, majors, subs) ->
-                    allItems = items
-                    majorTags = majors
-                    subtags = subs
+                    db.tagDao().observeAllSubtags(),
+                    db.shoppingTripDao().observeAll()
+                ) { items, majors, subs, trips ->
+                    listOf(items, majors, subs, trips)
+                }.collect { tuple ->
+                    @Suppress("UNCHECKED_CAST")
+                    allItems = tuple[0] as List<PurchaseWithTags>
+                    @Suppress("UNCHECKED_CAST")
+                    majorTags = tuple[1] as List<MajorTag>
+                    @Suppress("UNCHECKED_CAST")
+                    subtags = tuple[2] as List<Subtag>
+                    @Suppress("UNCHECKED_CAST")
+                    allTrips = tuple[3] as List<ShoppingTrip>
                     renderAll()
                 }
             }
@@ -259,6 +282,22 @@ class ReportsFragment : Fragment() {
     }
 
     private fun renderListOnly() {
+        if (showTripsMode) {
+            val tripRows = allTrips.mapNotNull { trip ->
+                val d = JalaliDate(trip.jy, trip.jm, trip.jd)
+                if (d < fromDate || d > toDate) return@mapNotNull null
+                val matchesQuery = currentQuery.isEmpty() ||
+                    PersianText.normalizeItemKey(trip.title).contains(currentQuery)
+                if (!matchesQuery) return@mapNotNull null
+                val itemsInTrip = allItems.filter { it.purchase.tripId == trip.id }
+                val totalRial = itemsInTrip.sumOf { it.purchase.totalPriceRial }
+                TripRow(trip, itemsInTrip.size, totalRial)
+            }
+            tripAdapter.submitList(tripRows)
+            binding.tvEmpty.visibility = if (tripRows.isEmpty()) View.VISIBLE else View.GONE
+            return
+        }
+
         val filtered = allItems.filter { row ->
             val p = row.purchase
             val d = JalaliDate(p.jy, p.jm, p.jd)
@@ -341,6 +380,49 @@ private class PurchaseAdapter(
 
             override fun areContentsTheSame(a: PurchaseWithTags, b: PurchaseWithTags): Boolean =
                 a == b
+        }
+    }
+}
+
+private data class TripRow(
+    val trip: ShoppingTrip,
+    val itemCount: Int,
+    val totalRial: Long
+)
+
+private class TripAdapter(
+    private val prefs: AppPrefs,
+    private val onClick: (ShoppingTrip) -> Unit
+) : ListAdapter<TripRow, TripAdapter.VH>(DIFF) {
+
+    class VH(val binding: ItemPurchaseBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val binding = ItemPurchaseBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return VH(binding)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val row = getItem(position)
+        val t = row.trip
+        val ctx = holder.itemView.context
+        holder.binding.tvItemName.text = t.title
+        holder.binding.tvPrice.text = MoneyFormatter.format(row.totalRial, prefs.currencyDisplay)
+        val countStr = PersianText.toPersianDigits(row.itemCount.toString())
+        holder.binding.tvTags.text = ctx.getString(R.string.trip_item_count_fmt, countStr)
+
+        val lt = Instant.ofEpochMilli(t.epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
+        val timeStr = PersianText.toPersianDigits("%02d:%02d".format(lt.hour, lt.minute))
+        val dateStr = JalaliDate(t.jy, t.jm, t.jd).formatNumeric()
+        holder.binding.tvQtyDate.text = "$dateStr • $timeStr"
+
+        holder.itemView.setOnClickListener { onClick(t) }
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<TripRow>() {
+            override fun areItemsTheSame(a: TripRow, b: TripRow): Boolean = a.trip.id == b.trip.id
+            override fun areContentsTheSame(a: TripRow, b: TripRow): Boolean = a == b
         }
     }
 }
