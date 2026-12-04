@@ -168,3 +168,24 @@ interface DayLogDao {
     @Query("SELECT * FROM day_logs ORDER BY epoch_millis DESC, id DESC")
     suspend fun getAll(): List<DayLog>
 }
+
+@Dao
+interface NoteDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(note: NoteEntry): Long
+
+    @Update
+    suspend fun update(note: NoteEntry)
+
+    @Delete
+    suspend fun delete(note: NoteEntry)
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun getById(id: Long): NoteEntry?
+
+    @Query("SELECT * FROM notes ORDER BY updated_epoch_millis DESC, id DESC")
+    fun observeAll(): Flow<List<NoteEntry>>
+
+    @Query("SELECT * FROM notes ORDER BY updated_epoch_millis DESC, id DESC")
+    suspend fun getAll(): List<NoteEntry>
+}

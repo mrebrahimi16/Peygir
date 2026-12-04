@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.MajorTag
+import com.mrebrahimi.peygir.data.NoteEntry
 import com.mrebrahimi.peygir.data.PeygirDatabase
 import com.mrebrahimi.peygir.data.Purchase
 import com.mrebrahimi.peygir.data.Reminder
@@ -25,7 +26,8 @@ data class BackupBundle(
     val subtags: List<Subtag>,
     val purchases: List<Purchase>,
     val reminders: List<Reminder>,
-    val dayLogs: List<DayLog> = emptyList()
+    val dayLogs: List<DayLog> = emptyList(),
+    val notes: List<NoteEntry> = emptyList()
 )
 
 object BackupManager {
@@ -76,6 +78,42 @@ object BackupManager {
         }
     }
 
+    suspend fun exportEncrypted(context: Context, uri: Uri, password: String) {
+        val db = PeygirDatabase.getInstance(context)
+        val bundle = BackupBundle(
+            majorTags = db.tagDao().getAllMajorTags(),
+            subtags = db.tagDao().getAllSubtags(),
+            purchases = db.purchaseDao().getAllOrdered(),
+            reminders = db.reminderDao().getAll(),
+            dayLogs = db.dayLogDao().getAll(),
+            notes = db.noteDao().getAll()
+        )
+        val encrypted = BackupCrypto.encryptText(toJsonString(bundle), password)
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(encrypted)
+        } ?: error("Unable to open output stream")
+    }
+
+    suspend fun importEncrypted(context: Context, uri: Uri, password: String) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            input.readBytes()
+        } ?: error("Unable to open input stream")
+
+        val json = BackupCrypto.decryptText(bytes, password)
+        val bundle = parseBackupJson(json)
+        val db = PeygirDatabase.getInstance(context)
+        db.withTransaction {
+            db.clearAllTables()
+            bundle.majorTags.forEach { db.tagDao().insertMajorTag(it) }
+            bundle.subtags.forEach { db.tagDao().insertSubtag(it) }
+            bundle.purchases.forEach { db.purchaseDao().insert(it) }
+            bundle.reminders.forEach { db.reminderDao().insert(it) }
+            bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
+            bundle.notes.forEach { db.noteDao().insert(it) }
+        }
+        AlarmScheduler.rescheduleAll(context)
+    }
+
     suspend fun exportJson(context: Context, uri: Uri) {
         val db = PeygirDatabase.getInstance(context)
         val bundle = BackupBundle(
@@ -83,7 +121,8 @@ object BackupManager {
             subtags = db.tagDao().getAllSubtags(),
             purchases = db.purchaseDao().getAllOrdered(),
             reminders = db.reminderDao().getAll(),
-            dayLogs = db.dayLogDao().getAll()
+            dayLogs = db.dayLogDao().getAll(),
+            notes = db.noteDao().getAll()
         )
         val json = toJsonString(bundle)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -105,6 +144,7 @@ object BackupManager {
             bundle.purchases.forEach { db.purchaseDao().insert(it) }
             bundle.reminders.forEach { db.reminderDao().insert(it) }
             bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
+            bundle.notes.forEach { db.noteDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -239,6 +279,20 @@ object BackupManager {
         }
         root.put("dayLogs", logsArr)
 
+        val notesArr = JSONArray()
+        for (n in bundle.notes) {
+            notesArr.put(JSONObject().apply {
+                put("id", n.id)
+                put("title", n.title)
+                put("body", n.body)
+                put("updatedEpochMillis", n.updatedEpochMillis)
+                put("updatedJy", n.updatedJy)
+                put("updatedJm", n.updatedJm)
+                put("updatedJd", n.updatedJd)
+            })
+        }
+        root.put("notes", notesArr)
+
         return root.toString(2)
     }
 
@@ -335,6 +389,25 @@ object BackupManager {
             }
         }
 
-        return BackupBundle(majors, subs, purchases, reminders, dayLogs)
+        val notes = mutableListOf<NoteEntry>()
+        val notesArr = root.optJSONArray("notes")
+        if (notesArr != null) {
+            for (i in 0 until notesArr.length()) {
+                val o = notesArr.getJSONObject(i)
+                notes.add(
+                    NoteEntry(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        body = o.optString("body", ""),
+                        updatedEpochMillis = o.getLong("updatedEpochMillis"),
+                        updatedJy = o.getInt("updatedJy"),
+                        updatedJm = o.getInt("updatedJm"),
+                        updatedJd = o.getInt("updatedJd")
+                    )
+                )
+            }
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes)
     }
 }

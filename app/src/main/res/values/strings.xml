@@ -172,4 +172,19 @@
     <string name="hint_day_log_title">عنوان واقعه یا اتفاق روز</string>
     <string name="delete_day_log_title">حذف واقعه</string>
     <string name="delete_day_log_confirm">آیا «%1$s» حذف شود؟</string>
+    <string name="btn_open_notes">یادداشت‌های شخصی من</string>
+    <string name="notes_title">یادداشت‌های من</string>
+    <string name="btn_new_note">+ یادداشت جدید</string>
+    <string name="search_notes_hint">جستجو در یادداشت‌ها…</string>
+    <string name="notes_empty">هنوز یادداشتی ثبت نشده است.</string>
+    <string name="add_note_title">یادداشت جدید</string>
+    <string name="edit_note_title">ویرایش یادداشت</string>
+    <string name="hint_note_title">عنوان یادداشت</string>
+    <string name="hint_note_body">متن یادداشت…</string>
+    <string name="delete_note_title">حذف یادداشت</string>
+    <string name="delete_note_confirm">آیا یادداشت «%1$s» حذف شود؟</string>
+    <string name="btn_backup_encrypted">پشتیبان رمزگذاری‌شده (.peygir.enc)</string>
+    <string name="btn_restore_encrypted">بازیابی پشتیبان رمزگذاری‌شده</string>
+    <string name="backup_password_title">رمز فایل پشتیبان</string>
+    <string name="hint_backup_password">رمز پشتیبان (حداقل ۴ کاراکتر)</string>
 </resources>

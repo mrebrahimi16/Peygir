@@ -18,9 +18,10 @@ import kotlinx.coroutines.launch
         Subtag::class,
         Purchase::class,
         Reminder::class,
-        DayLog::class
+        DayLog::class,
+        NoteEntry::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -29,6 +30,7 @@ abstract class PeygirDatabase : RoomDatabase() {
     abstract fun purchaseDao(): PurchaseDao
     abstract fun reminderDao(): ReminderDao
     abstract fun dayLogDao(): DayLogDao
+    abstract fun noteDao(): NoteDao
 
     fun checkpointWal() {
         openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
@@ -61,7 +63,26 @@ abstract class PeygirDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `notes` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `updated_epoch_millis` INTEGER NOT NULL,
+                        `updated_jy` INTEGER NOT NULL,
+                        `updated_jm` INTEGER NOT NULL,
+                        `updated_jd` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notes_updated_epoch_millis` ON `notes` (`updated_epoch_millis`)")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         @Volatile
         private var INSTANCE: PeygirDatabase? = null
