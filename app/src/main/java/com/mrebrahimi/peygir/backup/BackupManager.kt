@@ -326,9 +326,9 @@ object BackupManager {
         }
         root.put("shoppingTrips", tripsArr)
 
-        val logsArr = JSONArray()
+        val reminderLogsArr = JSONArray()
         for (l in bundle.reminderLogs) {
-            logsArr.put(JSONObject().apply {
+            reminderLogsArr.put(JSONObject().apply {
                 put("id", l.id)
                 put("reminderId", l.reminderId)
                 put("reminderTitle", l.reminderTitle)
@@ -342,7 +342,7 @@ object BackupManager {
                 put("jd", l.jd)
             })
         }
-        root.put("reminderLogs", logsArr)
+        root.put("reminderLogs", reminderLogsArr)
 
         return root.toString(2)
     }
@@ -485,10 +485,10 @@ object BackupManager {
         }
 
         val reminderLogs = mutableListOf<ReminderActionLog>()
-        val logsArr = root.optJSONArray("reminderLogs")
-        if (logsArr != null) {
-            for (i in 0 until logsArr.length()) {
-                val o = logsArr.getJSONObject(i)
+        val reminderLogsArr = root.optJSONArray("reminderLogs")
+        if (reminderLogsArr != null) {
+            for (i in 0 until reminderLogsArr.length()) {
+                val o = reminderLogsArr.getJSONObject(i)
                 reminderLogs.add(
                     ReminderActionLog(
                         id = o.getLong("id"),
