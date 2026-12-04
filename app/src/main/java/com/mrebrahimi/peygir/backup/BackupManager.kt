@@ -388,8 +388,7 @@ object BackupManager {
                     status = ReminderStatus.valueOf(o.getString("status")),
                     snoozedUntil = if (o.has("snoozedUntil")) o.getLong("snoozedUntil") else null,
                     lastFiredEpochMillis = if (o.has("lastFiredEpochMillis")) o.getLong("lastFiredEpochMillis") else null,
-                    note = o.optString("note", ""),
-                    tripId = if (o.has("tripId")) o.getLong("tripId") else null
+                    note = o.optString("note", "")
                 )
             )
         }
@@ -404,7 +403,6 @@ object BackupManager {
                         id = o.getLong("id"),
                         title = o.getString("title"),
                         note = o.optString("note", ""),
-                    tripId = if (o.has("tripId")) o.getLong("tripId") else null,
                         epochMillis = o.getLong("epochMillis"),
                         jy = o.getInt("jy"),
                         jm = o.getInt("jm"),
