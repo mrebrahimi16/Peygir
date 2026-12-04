@@ -194,8 +194,10 @@ class CalendarFragment : Fragment() {
 
         val dayLogs = monthDayLogs.filter { it.jd == selectedDate.day }
         for (log in dayLogs) {
+            val lt = Instant.ofEpochMilli(log.epochMillis).atZone(zone).toLocalTime()
+            val timeStr = PersianText.toPersianDigits("%02d:%02d".format(lt.hour, lt.minute))
             val notePart = if (log.note.isNotBlank()) " — ${log.note}" else ""
-            lines.add("📝 ${log.title}$notePart")
+            lines.add("📝 ${log.title} ($timeStr)$notePart")
         }
 
         val dayPurchases = monthPurchases.filter { it.jd == selectedDate.day }

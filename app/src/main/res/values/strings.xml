@@ -100,7 +100,7 @@
     <string name="debug_test_notif_title">تست یادآور پیگیر</string>
     <string name="debug_test_notif_body">اعلان دقیق با موفقیت سر وقت اجرا شد!</string>
     <string name="filter_all_active">همه</string>
-    <string name="filter_shopping">نیازهای خرید</string>
+    <string name="filter_shopping">لیست خرید</string>
     <string name="filter_events">رویدادها</string>
     <string name="filter_done">انجام‌شده</string>
     <string name="reminders_empty">یادآوری در این بخش وجود ندارد.</string>
@@ -187,4 +187,5 @@
     <string name="btn_restore_encrypted">بازیابی پشتیبان رمزگذاری‌شده</string>
     <string name="backup_password_title">رمز فایل پشتیبان</string>
     <string name="hint_backup_password">رمز پشتیبان (حداقل ۴ کاراکتر)</string>
+    <string name="badge_predicted_item">✨ پیشنهاد هوشمند</string>
 </resources>
