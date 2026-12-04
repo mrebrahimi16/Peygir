@@ -13,6 +13,7 @@ import com.mrebrahimi.peygir.core.AppPrefs
 import com.mrebrahimi.peygir.databinding.ActivityMainBinding
 import com.mrebrahimi.peygir.reminder.NotificationHelper
 import com.mrebrahimi.peygir.ui.CalendarFragment
+import com.mrebrahimi.peygir.ui.DayLogSheetDialogFragment
 import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
 import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
@@ -49,19 +50,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.fabAdd.setOnClickListener {
+            val cal = supportFragmentManager.findFragmentByTag(TAG_CALENDAR) as? CalendarFragment
+            val activeDate = if (cal != null && cal.isVisible) cal.getSelectedJalaliDate() else null
             val options = arrayOf(
                 getString(R.string.add_chooser_purchase),
-                getString(R.string.add_chooser_reminder)
+                getString(R.string.add_chooser_reminder),
+                getString(R.string.add_chooser_day_log)
             )
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.add_chooser_title)
                 .setItems(options) { _, which ->
-                    if (which == 0) {
-                        PurchaseSheetDialogFragment.newInstance()
+                    when (which) {
+                        0 -> PurchaseSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_purchase")
-                    } else {
-                        ReminderSheetDialogFragment.newInstance()
+                        1 -> ReminderSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_reminder")
+                        else -> DayLogSheetDialogFragment.newInstance(date = activeDate)
+                            .show(supportFragmentManager, "add_day_log")
                     }
                 }
                 .show()

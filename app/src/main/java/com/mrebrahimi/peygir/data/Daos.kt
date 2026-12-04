@@ -147,3 +147,24 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE status IN ('PENDING', 'SNOOZED') ORDER BY anchor_epoch_millis ASC")
     suspend fun getActiveReminders(): List<Reminder>
 }
+
+@Dao
+interface DayLogDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(log: DayLog): Long
+
+    @Update
+    suspend fun update(log: DayLog)
+
+    @Delete
+    suspend fun delete(log: DayLog)
+
+    @Query("SELECT * FROM day_logs WHERE id = :id")
+    suspend fun getById(id: Long): DayLog?
+
+    @Query("SELECT * FROM day_logs WHERE jy = :jy AND jm = :jm ORDER BY jd ASC, id DESC")
+    fun observeByJalaliMonth(jy: Int, jm: Int): Flow<List<DayLog>>
+
+    @Query("SELECT * FROM day_logs ORDER BY epoch_millis DESC, id DESC")
+    suspend fun getAll(): List<DayLog>
+}

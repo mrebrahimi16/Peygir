@@ -166,4 +166,10 @@
     <string name="alarm_btn_close">بستن و تایید</string>
     <string name="alarm_btn_snooze_10m">۱۰ دقیقه بعد</string>
     <string name="alarm_btn_snooze_1h">۱ ساعت بعد</string>
+    <string name="add_chooser_day_log">ثبت واقعه / گزارش روز (بدون زنگ)</string>
+    <string name="add_day_log_title">ثبت واقعه یا گزارش روز</string>
+    <string name="edit_day_log_title">ویرایش واقعه</string>
+    <string name="hint_day_log_title">عنوان واقعه یا اتفاق روز</string>
+    <string name="delete_day_log_title">حذف واقعه</string>
+    <string name="delete_day_log_confirm">آیا «%1$s» حذف شود؟</string>
 </resources>
