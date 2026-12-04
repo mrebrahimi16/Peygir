@@ -7,6 +7,7 @@ import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.NoteEntry
+import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.PeygirDatabase
 import com.mrebrahimi.peygir.data.Purchase
 import com.mrebrahimi.peygir.data.Reminder
@@ -27,7 +28,8 @@ data class BackupBundle(
     val purchases: List<Purchase>,
     val reminders: List<Reminder>,
     val dayLogs: List<DayLog> = emptyList(),
-    val notes: List<NoteEntry> = emptyList()
+    val notes: List<NoteEntry> = emptyList(),
+    val shoppingTrips: List<ShoppingTrip> = emptyList()
 )
 
 object BackupManager {
@@ -86,7 +88,8 @@ object BackupManager {
             purchases = db.purchaseDao().getAllOrdered(),
             reminders = db.reminderDao().getAll(),
             dayLogs = db.dayLogDao().getAll(),
-            notes = db.noteDao().getAll()
+            notes = db.noteDao().getAll(),
+            shoppingTrips = db.shoppingTripDao().getAll()
         )
         val encrypted = BackupCrypto.encryptText(toJsonString(bundle), password)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -110,6 +113,7 @@ object BackupManager {
             bundle.reminders.forEach { db.reminderDao().insert(it) }
             bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
             bundle.notes.forEach { db.noteDao().insert(it) }
+            bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -122,7 +126,8 @@ object BackupManager {
             purchases = db.purchaseDao().getAllOrdered(),
             reminders = db.reminderDao().getAll(),
             dayLogs = db.dayLogDao().getAll(),
-            notes = db.noteDao().getAll()
+            notes = db.noteDao().getAll(),
+            shoppingTrips = db.shoppingTripDao().getAll()
         )
         val json = toJsonString(bundle)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -145,6 +150,7 @@ object BackupManager {
             bundle.reminders.forEach { db.reminderDao().insert(it) }
             bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
             bundle.notes.forEach { db.noteDao().insert(it) }
+            bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -234,6 +240,7 @@ object BackupManager {
                 put("jm", p.jm)
                 put("jd", p.jd)
                 put("note", p.note)
+                if (p.tripId != null) put("tripId", p.tripId)
             })
         }
         root.put("purchases", purchasesArr)
@@ -293,6 +300,21 @@ object BackupManager {
         }
         root.put("notes", notesArr)
 
+        val tripsArr = JSONArray()
+        for (t in bundle.shoppingTrips) {
+            tripsArr.put(JSONObject().apply {
+                put("id", t.id)
+                put("title", t.title)
+                put("storeName", t.storeName)
+                put("epochMillis", t.epochMillis)
+                put("jy", t.jy)
+                put("jm", t.jm)
+                put("jd", t.jd)
+                put("note", t.note)
+            })
+        }
+        root.put("shoppingTrips", tripsArr)
+
         return root.toString(2)
     }
 
@@ -330,7 +352,8 @@ object BackupManager {
                     jy = o.getInt("jy"),
                     jm = o.getInt("jm"),
                     jd = o.getInt("jd"),
-                    note = o.optString("note", "")
+                    note = o.optString("note", ""),
+                    tripId = if (o.has("tripId")) o.getLong("tripId") else null
                 )
             )
         }
@@ -365,7 +388,8 @@ object BackupManager {
                     status = ReminderStatus.valueOf(o.getString("status")),
                     snoozedUntil = if (o.has("snoozedUntil")) o.getLong("snoozedUntil") else null,
                     lastFiredEpochMillis = if (o.has("lastFiredEpochMillis")) o.getLong("lastFiredEpochMillis") else null,
-                    note = o.optString("note", "")
+                    note = o.optString("note", ""),
+                    tripId = if (o.has("tripId")) o.getLong("tripId") else null
                 )
             )
         }
@@ -380,6 +404,7 @@ object BackupManager {
                         id = o.getLong("id"),
                         title = o.getString("title"),
                         note = o.optString("note", ""),
+                    tripId = if (o.has("tripId")) o.getLong("tripId") else null,
                         epochMillis = o.getLong("epochMillis"),
                         jy = o.getInt("jy"),
                         jm = o.getInt("jm"),
@@ -408,6 +433,26 @@ object BackupManager {
             }
         }
 
-        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes)
+        val trips = mutableListOf<ShoppingTrip>()
+        val tripsArr = root.optJSONArray("shoppingTrips")
+        if (tripsArr != null) {
+            for (i in 0 until tripsArr.length()) {
+                val o = tripsArr.getJSONObject(i)
+                trips.add(
+                    ShoppingTrip(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        storeName = o.optString("storeName", ""),
+                        epochMillis = o.getLong("epochMillis"),
+                        jy = o.getInt("jy"),
+                        jm = o.getInt("jm"),
+                        jd = o.getInt("jd"),
+                        note = o.optString("note", "")
+                    )
+                )
+            }
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes, trips)
     }
 }

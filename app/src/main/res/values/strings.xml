@@ -188,4 +188,18 @@
     <string name="backup_password_title">رمز فایل پشتیبان</string>
     <string name="hint_backup_password">رمز پشتیبان (حداقل ۴ کاراکتر)</string>
     <string name="badge_predicted_item">✨ پیشنهاد هوشمند</string>
+    <string name="add_trip_title">ثبت سبد خرید / فاکتور</string>
+    <string name="edit_trip_title">ویرایش سبد خرید</string>
+    <string name="hint_trip_title">عنوان خرید یا نام فروشگاه (اختیاری)</string>
+    <string name="trip_add_item_section">اقلام خرید</string>
+    <string name="btn_add_to_basket">+ افزودن به سبد</string>
+    <string name="trip_basket_total_fmt">سبد (%1$s قلم): %2$s</string>
+    <string name="trip_empty_error">حداقل یک کالا به سبد اضافه کنید</string>
+    <string name="trip_default_title_fmt">خرید %1$s</string>
+    <string name="btn_save_trip">ذخیره خرید</string>
+    <string name="delete_trip_title">حذف سبد خرید</string>
+    <string name="delete_trip_confirm">آیا «%1$s» و تمام اقلام آن حذف شود؟</string>
+    <string name="list_mode_items">کالاها</string>
+    <string name="list_mode_trips">سبدهای خرید</string>
+    <string name="trip_item_count_fmt">%1$s قلم کالا</string>
 </resources>

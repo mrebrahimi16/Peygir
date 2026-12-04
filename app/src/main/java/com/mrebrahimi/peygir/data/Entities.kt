@@ -58,7 +58,8 @@ data class Subtag(
         Index(value = ["epoch_millis"]),
         Index(value = ["item_key"]),
         Index(value = ["major_tag_id"]),
-        Index(value = ["subtag_id"])
+        Index(value = ["subtag_id"]),
+        Index(value = ["trip_id"])
     ]
 )
 data class Purchase(
@@ -75,6 +76,8 @@ data class Purchase(
     val jm: Int,
     val jd: Int,
     val note: String = ""
+    ,
+    @ColumnInfo(name = "trip_id") val tripId: Long? = null
 )
 
 @Entity(
@@ -107,6 +110,8 @@ data class Reminder(
     @ColumnInfo(name = "snoozed_until") val snoozedUntil: Long? = null,
     @ColumnInfo(name = "last_fired_epoch_millis") val lastFiredEpochMillis: Long? = null,
     val note: String = ""
+    ,
+    
 )
 
 @Entity(
@@ -119,7 +124,9 @@ data class Reminder(
 data class DayLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
-    val note: String = "",
+    val note: String = ""
+    ,
+    ,
     @ColumnInfo(name = "epoch_millis") val epochMillis: Long,
     val jy: Int,
     val jm: Int,
@@ -138,4 +145,22 @@ data class NoteEntry(
     @ColumnInfo(name = "updated_jy") val updatedJy: Int,
     @ColumnInfo(name = "updated_jm") val updatedJm: Int,
     @ColumnInfo(name = "updated_jd") val updatedJd: Int
+)
+
+@Entity(
+    tableName = "shopping_trips",
+    indices = [
+        Index(value = ["jy", "jm", "jd"]),
+        Index(value = ["epoch_millis"])
+    ]
+)
+data class ShoppingTrip(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    @ColumnInfo(name = "store_name") val storeName: String = "",
+    @ColumnInfo(name = "epoch_millis") val epochMillis: Long,
+    val jy: Int,
+    val jm: Int,
+    val jd: Int,
+    val note: String = ""
 )
