@@ -241,6 +241,8 @@ object BackupManager {
                 put("jd", p.jd)
                 put("note", p.note)
                 if (p.tripId != null) put("tripId", p.tripId)
+                put("itemStatus", p.itemStatus)
+                put("wasPlanned", p.wasPlanned)
             })
         }
         root.put("purchases", purchasesArr)
@@ -311,6 +313,8 @@ object BackupManager {
                 put("jm", t.jm)
                 put("jd", t.jd)
                 put("note", t.note)
+                put("channel", t.channel)
+                put("tripStatus", t.tripStatus)
             })
         }
         root.put("shoppingTrips", tripsArr)
@@ -353,7 +357,9 @@ object BackupManager {
                     jm = o.getInt("jm"),
                     jd = o.getInt("jd"),
                     note = o.optString("note", ""),
-                    tripId = if (o.has("tripId")) o.getLong("tripId") else null
+                    tripId = if (o.has("tripId")) o.getLong("tripId") else null,
+                    itemStatus = o.optString("itemStatus", "BOUGHT"),
+                    wasPlanned = o.optBoolean("wasPlanned", true)
                 )
             )
         }
@@ -445,7 +451,9 @@ object BackupManager {
                         jy = o.getInt("jy"),
                         jm = o.getInt("jm"),
                         jd = o.getInt("jd"),
-                        note = o.optString("note", "")
+                        note = o.optString("note", ""),
+                        channel = o.optString("channel", "IN_PERSON"),
+                        tripStatus = o.optString("tripStatus", "COMPLETED")
                     )
                 )
             }

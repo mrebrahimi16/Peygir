@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.Flow
 data class PurchaseWithTags(
     @Embedded val purchase: Purchase,
     @ColumnInfo(name = "major_name") val majorName: String,
-    @ColumnInfo(name = "subtag_name") val subtagName: String
+    @ColumnInfo(name = "subtag_name") val subtagName: String,
+    @ColumnInfo(name = "trip_channel") val tripChannel: String?
 )
 
 data class ItemSuggestion(
@@ -87,10 +88,11 @@ interface PurchaseDao {
 
     @Query(
         """
-        SELECT p.*, m.name AS major_name, s.name AS subtag_name
+        SELECT p.*, m.name AS major_name, s.name AS subtag_name, t.channel AS trip_channel
         FROM purchases p
         INNER JOIN major_tags m ON m.id = p.major_tag_id
         INNER JOIN subtags s ON s.id = p.subtag_id
+        LEFT JOIN shopping_trips t ON t.id = p.trip_id
         ORDER BY p.epoch_millis DESC, p.id DESC
         """
     )

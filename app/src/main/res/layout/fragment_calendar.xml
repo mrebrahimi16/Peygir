@@ -90,13 +90,12 @@
                 android:layout_marginTop="8dp"
                 android:layout_weight="1">
 
-                <TextView
-                    android:id="@+id/tv_day_details"
+                <LinearLayout
+                    android:id="@+id/day_details_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:lineSpacingExtra="4dp"
-                    android:paddingBottom="56dp"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                    android:orientation="vertical"
+                    android:paddingBottom="56dp" />
             </ScrollView>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

@@ -2,7 +2,7 @@ package com.mrebrahimi.peygir.data
 
 object DefaultTagSeeder {
     private val defaults: List<Pair<String, List<String>>> = listOf(
-        "خوراکی" to listOf("لبنیات", "نان و غلات", "پروتئین", "میوه و سبزی", "نوشیدنی", "تنقلات"),
+        "خوراکی" to listOf("لبنیات", "نان و غلات", "پروتئین", "میوه و سبزی", "نوشیدنی", "تنقلات", "رستوران و غذای آماده"),
         "بهداشتی" to listOf("شوینده", "مراقبت شخصی"),
         "خانه و قبض" to listOf("لوازم خانه", "قبوض", "تعمیرات"),
         "پوشاک" to listOf("لباس", "کفش"),

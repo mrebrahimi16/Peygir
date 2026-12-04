@@ -24,9 +24,12 @@ import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.MoneyFormatter
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.MajorTag
+import com.mrebrahimi.peygir.data.PurchaseChannel
+import com.mrebrahimi.peygir.data.PurchaseItemStatus
 import com.mrebrahimi.peygir.data.PurchaseWithTags
 import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.Subtag
+import com.mrebrahimi.peygir.data.TripStatus
 import java.time.Instant
 import java.time.ZoneId
 import com.mrebrahimi.peygir.databinding.FragmentReportsBinding
@@ -51,6 +54,7 @@ class ReportsFragment : Fragment() {
 
     private var selectedMajorId: Long? = null
     private var selectedSubtagId: Long? = null
+    private var selectedChannel: String? = null
 
     private var allItems: List<PurchaseWithTags> = emptyList()
     private var allTrips: List<ShoppingTrip> = emptyList()
@@ -113,6 +117,15 @@ class ReportsFragment : Fragment() {
                 val range = ReportCalculator.resolveRange(preset, today)
                 fromDate = range.first
                 toDate = range.second
+            }
+            renderAll()
+        }
+
+        binding.chipGroupChannel.setOnCheckedStateChangeListener { _, checkedIds ->
+            selectedChannel = when (checkedIds.firstOrNull()) {
+                R.id.chip_channel_in_person -> PurchaseChannel.IN_PERSON.name
+                R.id.chip_channel_online -> PurchaseChannel.ONLINE.name
+                else -> null
             }
             renderAll()
         }
@@ -197,7 +210,11 @@ class ReportsFragment : Fragment() {
         binding.btnFromDate.text = getString(R.string.from_date_fmt, fromDate.formatNumeric())
         binding.btnToDate.text = getString(R.string.to_date_fmt, toDate.formatNumeric())
 
-        val rawPurchases = allItems.map { it.purchase }
+        val boughtItems = allItems.filter {
+            it.purchase.itemStatus == PurchaseItemStatus.BOUGHT.name &&
+                (selectedChannel == null || it.tripChannel == selectedChannel)
+        }
+        val rawPurchases = boughtItems.map { it.purchase }
         val inRange = ReportCalculator.filterByJalaliRange(rawPurchases, fromDate, toDate)
         val totalRial = inRange.sumOf { it.totalPriceRial }
         binding.tvKpiTotal.text = MoneyFormatter.format(totalRial, prefs.currencyDisplay)
@@ -286,12 +303,18 @@ class ReportsFragment : Fragment() {
             val tripRows = allTrips.mapNotNull { trip ->
                 val d = JalaliDate(trip.jy, trip.jm, trip.jd)
                 if (d < fromDate || d > toDate) return@mapNotNull null
+                if (selectedChannel != null && trip.channel != selectedChannel) return@mapNotNull null
                 val matchesQuery = currentQuery.isEmpty() ||
                     PersianText.normalizeItemKey(trip.title).contains(currentQuery)
                 if (!matchesQuery) return@mapNotNull null
                 val itemsInTrip = allItems.filter { it.purchase.tripId == trip.id }
-                val totalRial = itemsInTrip.sumOf { it.purchase.totalPriceRial }
-                TripRow(trip, itemsInTrip.size, totalRial)
+                val boughtCount = itemsInTrip.count { it.purchase.itemStatus == PurchaseItemStatus.BOUGHT.name }
+                val unavailableCount = itemsInTrip.count { it.purchase.itemStatus == PurchaseItemStatus.UNAVAILABLE.name }
+                val extraCount = itemsInTrip.count { !it.purchase.wasPlanned }
+                val totalRial = itemsInTrip
+                    .filter { it.purchase.itemStatus == PurchaseItemStatus.BOUGHT.name }
+                    .sumOf { it.purchase.totalPriceRial }
+                TripRow(trip, itemsInTrip.size, boughtCount, unavailableCount, extraCount, totalRial)
             }
             tripAdapter.submitList(tripRows)
             binding.tvEmpty.visibility = if (tripRows.isEmpty()) View.VISIBLE else View.GONE
@@ -302,13 +325,14 @@ class ReportsFragment : Fragment() {
             val p = row.purchase
             val d = JalaliDate(p.jy, p.jm, p.jd)
             val inDate = d >= fromDate && d <= toDate
+            val matchesChannel = selectedChannel == null || row.tripChannel == selectedChannel
             val matchesMajor = selectedMajorId == null || p.majorTagId == selectedMajorId
             val matchesSub = selectedSubtagId == null || p.subtagId == selectedSubtagId
             val matchesQuery = currentQuery.isEmpty() ||
                 p.itemKey.contains(currentQuery) ||
                 PersianText.normalizeItemKey(row.majorName).contains(currentQuery) ||
                 PersianText.normalizeItemKey(row.subtagName).contains(currentQuery)
-            inDate && matchesMajor && matchesSub && matchesQuery
+            inDate && matchesChannel && matchesMajor && matchesSub && matchesQuery
         }
         adapter.submitList(filtered)
         binding.tvEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
@@ -358,8 +382,16 @@ private class PurchaseAdapter(
         val row = getItem(position)
         val p = row.purchase
         val ctx = holder.itemView.context
-        holder.binding.tvItemName.text = p.itemName
-        holder.binding.tvPrice.text = MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
+        holder.binding.tvItemName.text = if (!p.wasPlanned) {
+            "${p.itemName} (${ctx.getString(R.string.badge_extra_item)})"
+        } else {
+            p.itemName
+        }
+        holder.binding.tvPrice.text = when {
+            p.itemStatus == PurchaseItemStatus.UNAVAILABLE.name -> ctx.getString(R.string.item_status_unavailable)
+            p.totalPriceRial <= 0L -> ctx.getString(R.string.price_unassigned)
+            else -> MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
+        }
         holder.binding.tvTags.text = ctx.getString(R.string.purchase_tags_format, row.majorName, row.subtagName)
 
         val qtyText = PersianText.toPersianDigits(p.quantity.toString().removeSuffix(".0"))
@@ -387,6 +419,9 @@ private class PurchaseAdapter(
 private data class TripRow(
     val trip: ShoppingTrip,
     val itemCount: Int,
+    val boughtCount: Int,
+    val unavailableCount: Int,
+    val extraCount: Int,
     val totalRial: Long
 )
 
@@ -406,10 +441,33 @@ private class TripAdapter(
         val row = getItem(position)
         val t = row.trip
         val ctx = holder.itemView.context
-        holder.binding.tvItemName.text = t.title
-        holder.binding.tvPrice.text = MoneyFormatter.format(row.totalRial, prefs.currencyDisplay)
-        val countStr = PersianText.toPersianDigits(row.itemCount.toString())
-        holder.binding.tvTags.text = ctx.getString(R.string.trip_item_count_fmt, countStr)
+        val statusLabel = if (t.tripStatus == TripStatus.PLANNED.name) {
+            ctx.getString(R.string.trip_status_planned)
+        } else {
+            ctx.getString(R.string.trip_status_completed)
+        }
+        val channelLabel = if (t.channel == PurchaseChannel.ONLINE.name) {
+            ctx.getString(R.string.channel_online)
+        } else {
+            ctx.getString(R.string.channel_in_person)
+        }
+        holder.binding.tvItemName.text = "${t.title} ($statusLabel • $channelLabel)"
+        holder.binding.tvPrice.text = if (row.totalRial > 0L) {
+            MoneyFormatter.format(row.totalRial, prefs.currencyDisplay)
+        } else {
+            ctx.getString(R.string.price_unassigned)
+        }
+        val boughtStr = PersianText.toPersianDigits(row.boughtCount.toString())
+        val totalStr = PersianText.toPersianDigits(row.itemCount.toString())
+        val unavailStr = PersianText.toPersianDigits(row.unavailableCount.toString())
+        val extraStr = PersianText.toPersianDigits(row.extraCount.toString())
+        holder.binding.tvTags.text = ctx.getString(
+            R.string.trip_summary_counts_fmt,
+            boughtStr,
+            totalStr,
+            unavailStr,
+            extraStr
+        )
 
         val lt = Instant.ofEpochMilli(t.epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
         val timeStr = PersianText.toPersianDigits("%02d:%02d".format(lt.hour, lt.minute))
