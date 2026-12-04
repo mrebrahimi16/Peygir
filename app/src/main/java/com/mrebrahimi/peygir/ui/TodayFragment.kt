@@ -1,0 +1,267 @@
+package com.mrebrahimi.peygir.ui
+
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.mrebrahimi.peygir.MainActivity
+import com.mrebrahimi.peygir.PeygirApp
+import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.DayLog
+import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderStatus
+import com.mrebrahimi.peygir.databinding.FragmentTodayBinding
+import com.mrebrahimi.peygir.reminder.RecurrenceEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+
+class TodayFragment : Fragment() {
+
+    private var _binding: FragmentTodayBinding? = null
+    private val binding get() = _binding!!
+
+    private val today = JalaliDate.today()
+
+    private data class TodayEntry(
+        val timeMinutes: Int,
+        val title: String,
+        val hasAlarm: Boolean,
+        val isDone: Boolean,
+        val reminder: Reminder? = null,
+        val dayLog: DayLog? = null
+    )
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentTodayBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        binding.tvTodayDate.text = today.formatLong()
+        binding.btnSettings.setOnClickListener {
+            (activity as? MainActivity)?.openSettings()
+        }
+        binding.btnAllReminders.setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, RemindersFragment())
+                .addToBackStack("all_reminders")
+                .commit()
+        }
+
+        val db = (requireContext().applicationContext as PeygirApp).database
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    db.reminderDao().observeAll(),
+                    db.dayLogDao().observeByJalaliMonth(today.year, today.month)
+                ) { reminders, logs ->
+                    reminders to logs
+                }.collect { (reminders, logs) ->
+                    renderToday(reminders, logs)
+                }
+            }
+        }
+    }
+
+    private fun renderToday(allReminders: List<Reminder>, monthLogs: List<DayLog>) {
+        if (_binding == null) return
+        val zone = ZoneId.systemDefault()
+        val dayStart = Instant.ofEpochMilli(today.toEpochMillis(0, zone))
+        val dayEnd = Instant.ofEpochMilli(today.toEpochMillis(23 * 60 + 59, zone))
+
+        val todayReminders = allReminders.filter { r ->
+            r.status != ReminderStatus.DISMISSED &&
+                RecurrenceEngine.occurrencesBetween(r, dayStart, dayEnd, zone).isNotEmpty()
+        }
+
+        val totalReminders = todayReminders.size
+        val doneReminders = todayReminders.count { it.status == ReminderStatus.DONE }
+        val nextReminder = todayReminders
+            .filter { it.status != ReminderStatus.DONE }
+            .minByOrNull { it.timeOfDayMinutes }
+
+        renderProgressBar(totalReminders, doneReminders)
+        binding.tvProgressSummary.text = when {
+            totalReminders == 0 -> getString(R.string.today_no_reminders)
+            nextReminder != null -> getString(
+                R.string.today_progress_next_fmt,
+                PersianText.toPersianDigits(doneReminders.toString()),
+                PersianText.toPersianDigits(totalReminders.toString()),
+                nextReminder.title
+            )
+            else -> getString(
+                R.string.today_progress_all_done_fmt,
+                PersianText.toPersianDigits(doneReminders.toString()),
+                PersianText.toPersianDigits(totalReminders.toString())
+            )
+        }
+
+        val entries = mutableListOf<TodayEntry>()
+        for (r in todayReminders) {
+            entries.add(
+                TodayEntry(
+                    timeMinutes = r.timeOfDayMinutes,
+                    title = r.title,
+                    hasAlarm = true,
+                    isDone = r.status == ReminderStatus.DONE,
+                    reminder = r
+                )
+            )
+        }
+
+        val todayLogs = monthLogs.filter { it.jd == today.day }
+        for (log in todayLogs) {
+            val lt = Instant.ofEpochMilli(log.epochMillis).atZone(zone).toLocalTime()
+            entries.add(
+                TodayEntry(
+                    timeMinutes = lt.hour * 60 + lt.minute,
+                    title = log.title,
+                    hasAlarm = false,
+                    isDone = false,
+                    dayLog = log
+                )
+            )
+        }
+
+        entries.sortBy { it.timeMinutes }
+
+        val container = binding.todayEventsContainer
+        container.removeAllViews()
+        binding.tvTodayEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+
+        val ctx = requireContext()
+        entries.forEachIndexed { index, entry ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(4, 24, 4, 24)
+                val outValue = TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                setBackgroundResource(outValue.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    when {
+                        entry.reminder != null -> ReminderSheetDialogFragment.newInstance(entry.reminder.id)
+                            .show(parentFragmentManager, "edit_reminder")
+                        entry.dayLog != null -> DayLogSheetDialogFragment.newInstance(logId = entry.dayLog.id)
+                            .show(parentFragmentManager, "edit_day_log")
+                    }
+                }
+                if (entry.reminder != null) {
+                    setOnLongClickListener {
+                        toggleReminderDone(entry.reminder)
+                        true
+                    }
+                }
+            }
+
+            val icon = ImageView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(48, 48).apply {
+                    marginEnd = 24
+                }
+                setImageResource(
+                    if (entry.hasAlarm) R.drawable.ic_bell_outline else R.drawable.ic_circle_outline
+                )
+            }
+
+            val titleTv = TextView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                text = entry.title
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+                if (entry.isDone) {
+                    paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                    alpha = 0.55f
+                }
+            }
+
+            val timeStr = PersianText.toPersianDigits(
+                "%02d:%02d".format(entry.timeMinutes / 60, entry.timeMinutes % 60)
+            )
+            val timeTv = TextView(ctx).apply {
+                text = timeStr
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+                alpha = 0.7f
+            }
+
+            row.addView(icon)
+            row.addView(titleTv)
+            row.addView(timeTv)
+            container.addView(row)
+
+            if (index < entries.lastIndex) {
+                val divider = View(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        1
+                    )
+                    setBackgroundColor(0x22888888)
+                }
+                container.addView(divider)
+            }
+        }
+    }
+
+    private fun renderProgressBar(total: Int, done: Int) {
+        val segContainer = binding.progressSegments
+        segContainer.removeAllViews()
+        val ctx = requireContext()
+        val count = total.coerceAtLeast(1)
+        for (i in 0 until count) {
+            val isFilled = total > 0 && i < done
+            val seg = View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (i < count - 1) marginEnd = 8
+                }
+                background = GradientDrawable().apply {
+                    cornerRadius = 12f
+                    setColor(if (isFilled) 0xFF1E9E55.toInt() else 0x44888888)
+                }
+            }
+            segContainer.addView(seg)
+        }
+    }
+
+    private fun toggleReminderDone(reminder: Reminder) {
+        val db = (requireContext().applicationContext as PeygirApp).database
+        val nextStatus = if (reminder.status == ReminderStatus.DONE) {
+            ReminderStatus.PENDING
+        } else {
+            ReminderStatus.DONE
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                db.reminderDao().update(reminder.copy(status = nextStatus))
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}

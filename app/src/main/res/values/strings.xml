@@ -214,4 +214,24 @@
     <string name="trip_status_planned">برنامه خرید</string>
     <string name="trip_status_completed">تکمیل‌شده</string>
     <string name="trip_summary_counts_fmt">خریداری‌شده: %1$s از %2$s • پیدانشده: %3$s • خارج از لیست: %4$s</string>
+    <string name="nav_today">امروز</string>
+    <string name="nav_shop">خرید</string>
+    <string name="nav_notes">یادداشت‌ها</string>
+    <string name="btn_all_reminders">همه یادآورها</string>
+    <string name="today_routine_title">برنامه امروز</string>
+    <string name="today_no_reminders">برای امروز یادآوری ثبت نشده است.</string>
+    <string name="today_progress_next_fmt">%1$s از %2$s انجام شده • بعدی: %3$s</string>
+    <string name="today_progress_all_done_fmt">همه %1$s از %2$s یادآور امروز انجام شد</string>
+    <string name="today_empty">برای امروز رویداد یا یادآوری ثبت نشده است.</string>
+    <string name="today_legend">زنگ‌دار یادآور است و دایره فقط ثبت روزانه.</string>
+    <string name="shop_title">لیست خرید</string>
+    <string name="btn_merge_shop">ادغام</string>
+    <string name="adviser_title">✨ مشاور خرید</string>
+    <string name="btn_add_to_list">افزودن به لیست</string>
+    <string name="btn_not_now">الان نه</string>
+    <string name="shop_added_from_advisor">به لیست خرید اضافه شد</string>
+    <string name="shop_empty">لیست خرید فعالی وجود ندارد. از دکمه + یا پیشنهاد هوشمند اضافه کنید.</string>
+    <string name="merge_nothing_checked">حداقل یک کالا را تیک بزنید تا ادغام شود</string>
+    <string name="merge_confirm_title">ثبت اقلام تیک‌خورده به عنوان خرید تکمیل‌شده</string>
+    <string name="merge_success">اقلام خریداری‌شده در یک سبد خرید ثبت شدند</string>
 </resources>

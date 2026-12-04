@@ -16,11 +16,12 @@ import com.mrebrahimi.peygir.ui.CalendarFragment
 import com.mrebrahimi.peygir.ui.DayLogSheetDialogFragment
 import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
-import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
+import com.mrebrahimi.peygir.ui.NotesFragment
 import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
-import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
+import com.mrebrahimi.peygir.ui.ShopFragment
 import com.mrebrahimi.peygir.ui.ShoppingTripSheetDialogFragment
+import com.mrebrahimi.peygir.ui.TodayFragment
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,15 +37,17 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         if (savedInstanceState == null) {
-            showTab(RemindersFragment(), TAG_REMINDERS)
+            showTab(TodayFragment(), TAG_TODAY)
         }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
+            supportFragmentManager.popBackStack(BACKSTACK_SETTINGS, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
             when (item.itemId) {
-                R.id.nav_reminders -> showTab(RemindersFragment(), TAG_REMINDERS)
+                R.id.nav_today -> showTab(TodayFragment(), TAG_TODAY)
                 R.id.nav_calendar -> showTab(CalendarFragment(), TAG_CALENDAR)
+                R.id.nav_shop -> showTab(ShopFragment(), TAG_SHOP)
+                R.id.nav_notes -> showTab(NotesFragment(), TAG_NOTES)
                 R.id.nav_reports -> showTab(ReportsFragment(), TAG_REPORTS)
-                R.id.nav_more -> showTab(MoreFragment(), TAG_MORE)
                 else -> return@setOnItemSelectedListener false
             }
             true
@@ -128,6 +131,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    fun openSettings() {
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, MoreFragment(), TAG_MORE)
+            .addToBackStack(BACKSTACK_SETTINGS)
+            .commit()
+    }
+
     private fun showTab(fragment: Fragment, tag: String) {
         val existing = supportFragmentManager.findFragmentByTag(tag)
         supportFragmentManager.beginTransaction()
@@ -136,10 +146,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val TAG_REMINDERS = "tab_reminders"
+        private const val TAG_TODAY = "tab_today"
         private const val TAG_CALENDAR = "tab_calendar"
+        private const val TAG_SHOP = "tab_shop"
+        private const val TAG_NOTES = "tab_notes"
         private const val TAG_REPORTS = "tab_reports"
         private const val TAG_MORE = "tab_more"
+        private const val BACKSTACK_SETTINGS = "settings_stack"
 
         private var isUnlockedThisSession = false
         private var lastBackgroundAtMillis = 0L
