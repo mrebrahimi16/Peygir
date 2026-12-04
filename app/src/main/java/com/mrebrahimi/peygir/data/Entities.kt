@@ -110,8 +110,6 @@ data class Reminder(
     @ColumnInfo(name = "snoozed_until") val snoozedUntil: Long? = null,
     @ColumnInfo(name = "last_fired_epoch_millis") val lastFiredEpochMillis: Long? = null,
     val note: String = ""
-    ,
-    
 )
 
 @Entity(
@@ -124,9 +122,7 @@ data class Reminder(
 data class DayLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
-    val note: String = ""
-    ,
-    ,
+    val note: String = "",
     @ColumnInfo(name = "epoch_millis") val epochMillis: Long,
     val jy: Int,
     val jm: Int,
