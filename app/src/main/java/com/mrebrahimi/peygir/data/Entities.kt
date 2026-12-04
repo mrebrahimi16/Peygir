@@ -10,6 +10,9 @@ enum class ReminderType { SHOPPING, EVENT }
 enum class ReminderSource { MANUAL, PREDICTED }
 enum class RepeatUnit { NONE, DAY, WEEK, MONTH, YEAR }
 enum class ReminderStatus { PENDING, DONE, SNOOZED, DISMISSED }
+enum class PurchaseChannel { IN_PERSON, ONLINE }
+enum class TripStatus { PLANNED, COMPLETED }
+enum class PurchaseItemStatus { BOUGHT, PLANNED, UNAVAILABLE }
 
 @Entity(tableName = "major_tags")
 data class MajorTag(
@@ -77,7 +80,9 @@ data class Purchase(
     val jd: Int,
     val note: String = ""
     ,
-    @ColumnInfo(name = "trip_id") val tripId: Long? = null
+    @ColumnInfo(name = "trip_id") val tripId: Long? = null,
+    @ColumnInfo(name = "item_status") val itemStatus: String = "BOUGHT",
+    @ColumnInfo(name = "was_planned") val wasPlanned: Boolean = true
 )
 
 @Entity(
@@ -158,5 +163,7 @@ data class ShoppingTrip(
     val jy: Int,
     val jm: Int,
     val jd: Int,
-    val note: String = ""
+    val note: String = "",
+    val channel: String = "IN_PERSON",
+    @ColumnInfo(name = "trip_status") val tripStatus: String = "COMPLETED"
 )

@@ -1,9 +1,11 @@
 package com.mrebrahimi.peygir.ui
 
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -177,10 +179,29 @@ class CalendarFragment : Fragment() {
         val dayEnd = Instant.ofEpochMilli(selectedDate.toEpochMillis(23 * 60 + 59, zone))
         val prefs = AppPrefs(requireContext())
 
-        val lines = mutableListOf<String>()
+        val container = binding.dayDetailsContainer
+        container.removeAllViews()
+        val ctx = requireContext()
+
+        fun addDetailRow(text: String, onClick: (() -> Unit)? = null) {
+            val tv = TextView(ctx).apply {
+                this.text = text
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+                setPadding(8, 12, 8, 12)
+                if (onClick != null) {
+                    val outValue = TypedValue()
+                    ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                    setBackgroundResource(outValue.resourceId)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { onClick() }
+                }
+            }
+            container.addView(tv)
+        }
 
         val holidays = JalaliHolidays.forDate(selectedDate.month, selectedDate.day)
-        holidays.forEach { lines.add("🟠 ${it.title}") }
+        holidays.forEach { addDetailRow("🟠 ${it.title}") }
 
         val dayReminders = allReminders.filter { r ->
             r.status != ReminderStatus.DISMISSED &&
@@ -189,7 +210,10 @@ class CalendarFragment : Fragment() {
         for (r in dayReminders) {
             val icon = if (r.type == ReminderType.SHOPPING) "🔵" else "🟠"
             val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
-            lines.add("$icon ${r.title} (${PersianText.toPersianDigits(timeRaw)})")
+            addDetailRow("$icon ${r.title} (${PersianText.toPersianDigits(timeRaw)})") {
+                ReminderSheetDialogFragment.newInstance(reminderId = r.id)
+                    .show(parentFragmentManager, "edit_reminder")
+            }
         }
 
         val dayLogs = monthDayLogs.filter { it.jd == selectedDate.day }
@@ -197,19 +221,33 @@ class CalendarFragment : Fragment() {
             val lt = Instant.ofEpochMilli(log.epochMillis).atZone(zone).toLocalTime()
             val timeStr = PersianText.toPersianDigits("%02d:%02d".format(lt.hour, lt.minute))
             val notePart = if (log.note.isNotBlank()) " — ${log.note}" else ""
-            lines.add("📝 ${log.title} ($timeStr)$notePart")
+            addDetailRow("📝 ${log.title} ($timeStr)$notePart") {
+                DayLogSheetDialogFragment.newInstance(logId = log.id)
+                    .show(parentFragmentManager, "edit_day_log")
+            }
         }
 
         val dayPurchases = monthPurchases.filter { it.jd == selectedDate.day }
         for (p in dayPurchases) {
-            val price = MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
-            lines.add("🟢 ${p.itemName} — $price")
+            val price = if (p.totalPriceRial > 0L) {
+                MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
+            } else {
+                getString(R.string.price_unassigned)
+            }
+            addDetailRow("🟢 ${p.itemName} — $price") {
+                val tripId = p.tripId
+                if (tripId != null) {
+                    ShoppingTripSheetDialogFragment.newInstance(tripId = tripId)
+                        .show(parentFragmentManager, "edit_trip")
+                } else {
+                    PurchaseSheetDialogFragment.newInstance(purchaseId = p.id)
+                        .show(parentFragmentManager, "edit_purchase")
+                }
+            }
         }
 
-        binding.tvDayDetails.text = if (lines.isEmpty()) {
-            getString(R.string.calendar_day_empty)
-        } else {
-            lines.joinToString("\n")
+        if (container.childCount == 0) {
+            addDetailRow(getString(R.string.calendar_day_empty))
         }
     }
 

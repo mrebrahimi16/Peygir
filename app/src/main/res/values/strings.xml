@@ -202,4 +202,16 @@
     <string name="list_mode_items">کالاها</string>
     <string name="list_mode_trips">سبدهای خرید</string>
     <string name="trip_item_count_fmt">%1$s قلم کالا</string>
+    <string name="channel_in_person">حضوری</string>
+    <string name="channel_online">آنلاین</string>
+    <string name="channel_all">همه</string>
+    <string name="hint_price_optional">قیمت (اختیاری)</string>
+    <string name="hint_price_optional_fmt">قیمت (اختیاری - %1$s)</string>
+    <string name="btn_save_planned_trip">ذخیره به عنوان برنامه خرید</string>
+    <string name="price_unassigned">بدون قیمت</string>
+    <string name="badge_extra_item">خارج از لیست</string>
+    <string name="item_status_unavailable">پیدانشده</string>
+    <string name="trip_status_planned">برنامه خرید</string>
+    <string name="trip_status_completed">تکمیل‌شده</string>
+    <string name="trip_summary_counts_fmt">خریداری‌شده: %1$s از %2$s • پیدانشده: %3$s • خارج از لیست: %4$s</string>
 </resources>

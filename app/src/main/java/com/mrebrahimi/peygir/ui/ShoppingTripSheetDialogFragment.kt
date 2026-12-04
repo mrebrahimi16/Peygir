@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
@@ -28,8 +29,11 @@ import com.mrebrahimi.peygir.data.DefaultTagSeeder
 import com.mrebrahimi.peygir.data.ItemSuggestion
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.Purchase
+import com.mrebrahimi.peygir.data.PurchaseChannel
+import com.mrebrahimi.peygir.data.PurchaseItemStatus
 import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.Subtag
+import com.mrebrahimi.peygir.data.TripStatus
 import com.mrebrahimi.peygir.databinding.SheetShoppingTripBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +61,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
     private var suggestJob: Job? = null
 
     private val draftItems = mutableListOf<DraftBasketItem>()
+    private var editingItemIdx: Int? = null
     private lateinit var prefs: AppPrefs
 
     private data class DraftBasketItem(
@@ -67,7 +72,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         val subtagName: String,
         val quantity: Double,
         val unit: String,
-        val totalPriceRial: Long
+        val totalPriceRial: Long,
+        val isBought: Boolean,
+        val wasPlanned: Boolean
     )
 
     override fun onCreateView(
@@ -88,7 +95,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         } else {
             getString(R.string.currency_rial)
         }
-        binding.tilPrice.hint = getString(R.string.hint_total_price_with_currency, currencyLabel)
+        binding.tilPrice.hint = getString(R.string.hint_price_optional_fmt, currencyLabel)
         binding.etUnit.setText(prefs.defaultUnit, false)
 
         val unitPresets = arrayOf("عدد", "کیلوگرم", "گرم", "لیتر", "بسته", "شیشه", "بطری")
@@ -122,6 +129,11 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
             val existing = editingTrip
             if (existing != null) {
                 binding.sheetTitle.setText(R.string.edit_trip_title)
+                if (existing.channel == PurchaseChannel.ONLINE.name) {
+                    binding.rbOnline.isChecked = true
+                } else {
+                    binding.rbInPerson.isChecked = true
+                }
                 binding.etTripTitle.setText(existing.title)
                 binding.etTripNote.setText(existing.note)
                 selectedDate = JalaliDate(existing.jy, existing.jm, existing.jd)
@@ -141,7 +153,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                             subtagName = subMap[p.subtagId]?.name ?: "—",
                             quantity = p.quantity,
                             unit = p.unit,
-                            totalPriceRial = p.totalPriceRial
+                            totalPriceRial = p.totalPriceRial,
+                            isBought = p.itemStatus == PurchaseItemStatus.BOUGHT.name,
+                            wasPlanned = p.wasPlanned
                         )
                     )
                 }
@@ -172,12 +186,19 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
 
         binding.btnAddToBasket.setOnClickListener {
             val item = readCurrentItem(showErrors = true) ?: return@setOnClickListener
-            draftItems.add(item)
+            val editIdx = editingItemIdx
+            if (editIdx != null && editIdx in draftItems.indices) {
+                draftItems[editIdx] = item
+                editingItemIdx = null
+            } else {
+                draftItems.add(item)
+            }
             clearCurrentItemFields()
             renderBasket()
         }
 
-        binding.btnSaveTrip.setOnClickListener { saveTrip() }
+        binding.btnSavePlanned.setOnClickListener { saveTrip(TripStatus.PLANNED) }
+        binding.btnSaveTrip.setOnClickListener { saveTrip(TripStatus.COMPLETED) }
         binding.btnDeleteTrip.setOnClickListener { confirmDeleteTrip() }
     }
 
@@ -277,19 +298,25 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         }
         binding.tilQuantity.error = null
 
-        val priceRial = MoneyFormatter.parseInputToRial(
-            binding.etPrice.text?.toString().orEmpty(),
-            prefs.currencyDisplay
-        )
-        if (priceRial == null) {
-            if (showErrors) binding.tilPrice.error = getString(R.string.error_invalid_number)
-            return null
+        val priceRaw = binding.etPrice.text?.toString()?.trim().orEmpty()
+        val priceRial = if (priceRaw.isEmpty()) {
+            0L
+        } else {
+            MoneyFormatter.parseInputToRial(priceRaw, prefs.currencyDisplay) ?: run {
+                if (showErrors) binding.tilPrice.error = getString(R.string.error_invalid_number)
+                return null
+            }
         }
         binding.tilPrice.error = null
 
         val major = majorTags.getOrNull(binding.spinnerMajorTag.selectedItemPosition) ?: return null
         val subtag = subtags.getOrNull(binding.spinnerSubtag.selectedItemPosition) ?: return null
         val unit = binding.etUnit.text?.toString()?.trim().orEmpty().ifEmpty { prefs.defaultUnit }
+
+        val existingEdit = editingItemIdx?.let { draftItems.getOrNull(it) }
+        val isCompletingPlanned = editingTrip?.tripStatus == TripStatus.PLANNED.name
+        val wasPlanned = existingEdit?.wasPlanned ?: !isCompletingPlanned
+        val isBought = existingEdit?.isBought ?: (priceRial > 0L || !isCompletingPlanned)
 
         return DraftBasketItem(
             itemName = name,
@@ -299,7 +326,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
             subtagName = subtag.name,
             quantity = qty,
             unit = unit,
-            totalPriceRial = priceRial
+            totalPriceRial = priceRial,
+            isBought = isBought,
+            wasPlanned = wasPlanned
         )
     }
 
@@ -314,6 +343,25 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         binding.etItemName.requestFocus()
     }
 
+    private fun loadItemForEdit(idx: Int) {
+        val item = draftItems.getOrNull(idx) ?: return
+        editingItemIdx = idx
+        binding.etItemName.setText(item.itemName, false)
+        binding.etQuantity.setText(item.quantity.toString().removeSuffix(".0"))
+        binding.etUnit.setText(item.unit, false)
+        if (item.totalPriceRial > 0L) {
+            binding.etPrice.setText(
+                MoneyFormatter.toDisplayAmount(item.totalPriceRial, prefs.currencyDisplay).toString()
+            )
+        } else {
+            binding.etPrice.setText("")
+        }
+        pendingSubtagId = item.subtagId
+        val majorIdx = majorTags.indexOfFirst { it.id == item.majorTagId }
+        if (majorIdx >= 0) binding.spinnerMajorTag.setSelection(majorIdx)
+        binding.etPrice.requestFocus()
+    }
+
     private fun renderBasket() {
         val container = binding.basketItemsContainer
         container.removeAllViews()
@@ -322,38 +370,64 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         draftItems.forEachIndexed { idx, item ->
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(4, 6, 4, 6)
+                setPadding(2, 4, 2, 4)
+            }
+            val cb = CheckBox(ctx).apply {
+                isChecked = item.isBought
+                setOnCheckedChangeListener { _, checked ->
+                    draftItems[idx] = draftItems[idx].copy(isBought = checked)
+                    updateBasketTotal()
+                }
             }
             val qtyStr = PersianText.toPersianDigits(item.quantity.toString().removeSuffix(".0"))
-            val priceStr = MoneyFormatter.format(item.totalPriceRial, prefs.currencyDisplay)
+            val priceStr = if (item.totalPriceRial > 0L) {
+                MoneyFormatter.format(item.totalPriceRial, prefs.currencyDisplay)
+            } else {
+                getString(R.string.price_unassigned)
+            }
+            val extraTag = if (!item.wasPlanned) " • ${getString(R.string.badge_extra_item)}" else ""
             val infoTv = TextView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                text = "${item.itemName} ($qtyStr ${item.unit}) • ${item.majorName} › ${item.subtagName}\n$priceStr"
+                text = "${item.itemName} ($qtyStr ${item.unit})$extraTag\n${item.majorName} › ${item.subtagName} • $priceStr"
                 textSize = 13f
+                setOnClickListener { loadItemForEdit(idx) }
             }
             val btnRemove = MaterialButton(ctx, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
                 text = "×"
                 setOnClickListener {
+                    if (editingItemIdx == idx) editingItemIdx = null
                     draftItems.removeAt(idx)
                     renderBasket()
                 }
             }
+            row.addView(cb)
             row.addView(infoTv)
             row.addView(btnRemove)
             container.addView(row)
         }
 
-        val totalRial = draftItems.sumOf { it.totalPriceRial }
+        updateBasketTotal()
+    }
+
+    private fun updateBasketTotal() {
+        val boughtItems = draftItems.filter { it.isBought }
+        val totalRial = boughtItems.sumOf { it.totalPriceRial }
         val countStr = PersianText.toPersianDigits(draftItems.size.toString())
         val totalStr = MoneyFormatter.format(totalRial, prefs.currencyDisplay)
         binding.tvBasketTotal.text = getString(R.string.trip_basket_total_fmt, countStr, totalStr)
     }
 
-    private fun saveTrip() {
+    private fun saveTrip(targetStatus: TripStatus) {
         val typedName = binding.etItemName.text?.toString()?.trim().orEmpty()
         if (typedName.isNotEmpty()) {
             val extra = readCurrentItem(showErrors = true) ?: return
-            draftItems.add(extra)
+            val editIdx = editingItemIdx
+            if (editIdx != null && editIdx in draftItems.indices) {
+                draftItems[editIdx] = extra
+                editingItemIdx = null
+            } else {
+                draftItems.add(extra)
+            }
             clearCurrentItemFields()
         }
 
@@ -362,6 +436,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
             return
         }
 
+        val channel = if (binding.rbOnline.isChecked) PurchaseChannel.ONLINE.name else PurchaseChannel.IN_PERSON.name
         val tripTitle = binding.etTripTitle.text?.toString()?.trim().orEmpty()
             .ifEmpty { getString(R.string.trip_default_title_fmt, selectedDate.formatNumeric()) }
         val tripNote = binding.etTripNote.text?.toString()?.trim().orEmpty()
@@ -381,7 +456,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                                 jy = selectedDate.year,
                                 jm = selectedDate.month,
                                 jd = selectedDate.day,
-                                note = tripNote
+                                note = tripNote,
+                                channel = channel,
+                                tripStatus = targetStatus.name
                             )
                         )
                     } else {
@@ -393,7 +470,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                                 jy = selectedDate.year,
                                 jm = selectedDate.month,
                                 jd = selectedDate.day,
-                                note = tripNote
+                                note = tripNote,
+                                channel = channel,
+                                tripStatus = targetStatus.name
                             )
                         )
                         db.purchaseDao().deleteByTripId(existing.id)
@@ -401,6 +480,12 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                     }
 
                     for (item in draftItems) {
+                        val itemStatus = when {
+                            targetStatus == TripStatus.PLANNED && !item.isBought -> PurchaseItemStatus.PLANNED.name
+                            targetStatus == TripStatus.PLANNED && item.totalPriceRial == 0L -> PurchaseItemStatus.PLANNED.name
+                            item.isBought -> PurchaseItemStatus.BOUGHT.name
+                            else -> PurchaseItemStatus.UNAVAILABLE.name
+                        }
                         db.purchaseDao().insert(
                             Purchase(
                                 itemName = item.itemName,
@@ -415,7 +500,9 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                                 jm = selectedDate.month,
                                 jd = selectedDate.day,
                                 note = tripNote,
-                                tripId = tripId
+                                tripId = tripId,
+                                itemStatus = itemStatus,
+                                wasPlanned = item.wasPlanned
                             )
                         )
                     }

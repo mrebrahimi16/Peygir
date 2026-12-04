@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
         NoteEntry::class,
         ShoppingTrip::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -107,7 +107,16 @@ abstract class PeygirDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `purchases` ADD COLUMN `item_status` TEXT NOT NULL DEFAULT 'BOUGHT'")
+                db.execSQL("ALTER TABLE `purchases` ADD COLUMN `was_planned` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `shopping_trips` ADD COLUMN `channel` TEXT NOT NULL DEFAULT 'IN_PERSON'")
+                db.execSQL("ALTER TABLE `shopping_trips` ADD COLUMN `trip_status` TEXT NOT NULL DEFAULT 'COMPLETED'")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Volatile
         private var INSTANCE: PeygirDatabase? = null

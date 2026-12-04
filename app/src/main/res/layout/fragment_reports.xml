@@ -97,6 +97,39 @@
                 android:layout_weight="1" />
         </LinearLayout>
 
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_channel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="4dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_channel_all"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/channel_all" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_channel_in_person"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/channel_in_person" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_channel_online"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/channel_online" />
+        </com.google.android.material.chip.ChipGroup>
+
         <!-- KPI Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
