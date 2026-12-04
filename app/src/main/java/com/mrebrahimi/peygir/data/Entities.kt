@@ -13,6 +13,7 @@ enum class ReminderStatus { PENDING, DONE, SNOOZED, DISMISSED }
 enum class PurchaseChannel { IN_PERSON, ONLINE }
 enum class TripStatus { PLANNED, COMPLETED }
 enum class PurchaseItemStatus { BOUGHT, PLANNED, UNAVAILABLE }
+enum class ReminderActionType { POSTPONED, SKIPPED }
 
 @Entity(tableName = "major_tags")
 data class MajorTag(
@@ -166,4 +167,26 @@ data class ShoppingTrip(
     val note: String = "",
     val channel: String = "IN_PERSON",
     @ColumnInfo(name = "trip_status") val tripStatus: String = "COMPLETED"
+)
+
+@Entity(
+    tableName = "reminder_logs",
+    indices = [
+        Index(value = ["reminder_id"]),
+        Index(value = ["epoch_millis"]),
+        Index(value = ["jy", "jm", "jd"])
+    ]
+)
+data class ReminderActionLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "reminder_id") val reminderId: Long,
+    @ColumnInfo(name = "reminder_title") val reminderTitle: String,
+    @ColumnInfo(name = "repeat_unit") val repeatUnit: RepeatUnit = RepeatUnit.NONE,
+    @ColumnInfo(name = "action_type") val actionType: ReminderActionType,
+    @ColumnInfo(name = "reason_key") val reasonKey: String,
+    @ColumnInfo(name = "reason_text") val reasonText: String,
+    @ColumnInfo(name = "epoch_millis") val epochMillis: Long,
+    val jy: Int,
+    val jm: Int,
+    val jd: Int
 )

@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import com.mrebrahimi.peygir.PeygirApp
+import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.data.ReminderActionLog
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.RepeatUnit
 import kotlinx.coroutines.CoroutineScope
@@ -54,9 +58,26 @@ class ReminderActionReceiver : BroadcastReceiver() {
         reminder: com.mrebrahimi.peygir.data.Reminder,
         delayMillis: Long
     ) {
+        val now = System.currentTimeMillis()
+        val today = JalaliDate.today()
+        val db = (context.applicationContext as PeygirApp).database
+        db.reminderLogDao().insert(
+            ReminderActionLog(
+                reminderId = reminder.id,
+                reminderTitle = reminder.title,
+                repeatUnit = reminder.repeatUnit,
+                actionType = ReminderActionType.POSTPONED,
+                reasonKey = "NOTIFICATION",
+                reasonText = context.getString(R.string.reason_from_notification),
+                epochMillis = now,
+                jy = today.year,
+                jm = today.month,
+                jd = today.day
+            )
+        )
         val updated = reminder.copy(
             status = ReminderStatus.SNOOZED,
-            snoozedUntil = System.currentTimeMillis() + delayMillis
+            snoozedUntil = now + delayMillis
         )
         dao.update(updated)
         AlarmScheduler.scheduleNext(context, updated)

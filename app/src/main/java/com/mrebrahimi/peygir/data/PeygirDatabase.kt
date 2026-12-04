@@ -20,9 +20,10 @@ import kotlinx.coroutines.launch
         Reminder::class,
         DayLog::class,
         NoteEntry::class,
-        ShoppingTrip::class
+        ShoppingTrip::class,
+        ReminderActionLog::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -33,6 +34,7 @@ abstract class PeygirDatabase : RoomDatabase() {
     abstract fun dayLogDao(): DayLogDao
     abstract fun noteDao(): NoteDao
     abstract fun shoppingTripDao(): ShoppingTripDao
+    abstract fun reminderLogDao(): ReminderLogDao
 
     fun checkpointWal() {
         openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
@@ -116,7 +118,32 @@ abstract class PeygirDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `reminder_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `reminder_id` INTEGER NOT NULL,
+                        `reminder_title` TEXT NOT NULL,
+                        `repeat_unit` TEXT NOT NULL,
+                        `action_type` TEXT NOT NULL,
+                        `reason_key` TEXT NOT NULL,
+                        `reason_text` TEXT NOT NULL,
+                        `epoch_millis` INTEGER NOT NULL,
+                        `jy` INTEGER NOT NULL,
+                        `jm` INTEGER NOT NULL,
+                        `jd` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminder_logs_reminder_id` ON `reminder_logs` (`reminder_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminder_logs_epoch_millis` ON `reminder_logs` (`epoch_millis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminder_logs_jy_jm_jd` ON `reminder_logs` (`jy`, `jm`, `jd`)")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         @Volatile
         private var INSTANCE: PeygirDatabase? = null

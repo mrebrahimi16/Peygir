@@ -11,6 +11,8 @@ import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.PeygirDatabase
 import com.mrebrahimi.peygir.data.Purchase
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionLog
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderSource
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
@@ -29,7 +31,8 @@ data class BackupBundle(
     val reminders: List<Reminder>,
     val dayLogs: List<DayLog> = emptyList(),
     val notes: List<NoteEntry> = emptyList(),
-    val shoppingTrips: List<ShoppingTrip> = emptyList()
+    val shoppingTrips: List<ShoppingTrip> = emptyList(),
+    val reminderLogs: List<ReminderActionLog> = emptyList()
 )
 
 object BackupManager {
@@ -89,7 +92,8 @@ object BackupManager {
             reminders = db.reminderDao().getAll(),
             dayLogs = db.dayLogDao().getAll(),
             notes = db.noteDao().getAll(),
-            shoppingTrips = db.shoppingTripDao().getAll()
+            shoppingTrips = db.shoppingTripDao().getAll(),
+            reminderLogs = db.reminderLogDao().getAll()
         )
         val encrypted = BackupCrypto.encryptText(toJsonString(bundle), password)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -114,6 +118,7 @@ object BackupManager {
             bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
             bundle.notes.forEach { db.noteDao().insert(it) }
             bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
+            bundle.reminderLogs.forEach { db.reminderLogDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -127,7 +132,8 @@ object BackupManager {
             reminders = db.reminderDao().getAll(),
             dayLogs = db.dayLogDao().getAll(),
             notes = db.noteDao().getAll(),
-            shoppingTrips = db.shoppingTripDao().getAll()
+            shoppingTrips = db.shoppingTripDao().getAll(),
+            reminderLogs = db.reminderLogDao().getAll()
         )
         val json = toJsonString(bundle)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -151,6 +157,7 @@ object BackupManager {
             bundle.dayLogs.forEach { db.dayLogDao().insert(it) }
             bundle.notes.forEach { db.noteDao().insert(it) }
             bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
+            bundle.reminderLogs.forEach { db.reminderLogDao().insert(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -319,6 +326,24 @@ object BackupManager {
         }
         root.put("shoppingTrips", tripsArr)
 
+        val logsArr = JSONArray()
+        for (l in bundle.reminderLogs) {
+            logsArr.put(JSONObject().apply {
+                put("id", l.id)
+                put("reminderId", l.reminderId)
+                put("reminderTitle", l.reminderTitle)
+                put("repeatUnit", l.repeatUnit.name)
+                put("actionType", l.actionType.name)
+                put("reasonKey", l.reasonKey)
+                put("reasonText", l.reasonText)
+                put("epochMillis", l.epochMillis)
+                put("jy", l.jy)
+                put("jm", l.jm)
+                put("jd", l.jd)
+            })
+        }
+        root.put("reminderLogs", logsArr)
+
         return root.toString(2)
     }
 
@@ -459,6 +484,29 @@ object BackupManager {
             }
         }
 
-        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes, trips)
+        val reminderLogs = mutableListOf<ReminderActionLog>()
+        val logsArr = root.optJSONArray("reminderLogs")
+        if (logsArr != null) {
+            for (i in 0 until logsArr.length()) {
+                val o = logsArr.getJSONObject(i)
+                reminderLogs.add(
+                    ReminderActionLog(
+                        id = o.getLong("id"),
+                        reminderId = o.getLong("reminderId"),
+                        reminderTitle = o.getString("reminderTitle"),
+                        repeatUnit = RepeatUnit.valueOf(o.optString("repeatUnit", "NONE")),
+                        actionType = ReminderActionType.valueOf(o.optString("actionType", "POSTPONED")),
+                        reasonKey = o.optString("reasonKey", "OTHER"),
+                        reasonText = o.optString("reasonText", ""),
+                        epochMillis = o.getLong("epochMillis"),
+                        jy = o.getInt("jy"),
+                        jm = o.getInt("jm"),
+                        jd = o.getInt("jd")
+                    )
+                )
+            }
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes, trips, reminderLogs)
     }
 }

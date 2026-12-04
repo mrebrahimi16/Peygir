@@ -16,6 +16,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.MainActivity
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
@@ -23,6 +24,7 @@ import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.databinding.FragmentTodayBinding
 import com.mrebrahimi.peygir.reminder.RecurrenceEngine
@@ -174,7 +176,7 @@ class TodayFragment : Fragment() {
                 }
                 if (entry.reminder != null) {
                     setOnLongClickListener {
-                        toggleReminderDone(entry.reminder)
+                        showReminderActions(entry.reminder)
                         true
                     }
                 }
@@ -210,6 +212,15 @@ class TodayFragment : Fragment() {
 
             row.addView(icon)
             row.addView(titleTv)
+            if (entry.reminder != null) {
+                val actionTv = TextView(ctx).apply {
+                    text = getString(R.string.btn_postpone_skip_short)
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelSmall)
+                    setPadding(16, 8, 16, 8)
+                    setOnClickListener { showReminderActions(entry.reminder) }
+                }
+                row.addView(actionTv)
+            }
             row.addView(timeTv)
             container.addView(row)
 
@@ -244,6 +255,29 @@ class TodayFragment : Fragment() {
             }
             segContainer.addView(seg)
         }
+    }
+
+    private fun showReminderActions(reminder: Reminder) {
+        val doneLabel = if (reminder.status == ReminderStatus.DONE) {
+            getString(R.string.action_mark_pending)
+        } else {
+            getString(R.string.action_mark_done)
+        }
+        val options = arrayOf(
+            doneLabel,
+            getString(R.string.action_postpone_with_reason),
+            getString(R.string.action_skip_with_reason)
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(reminder.title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> toggleReminderDone(reminder)
+                    1 -> ReminderReasonDialog.show(requireContext(), reminder, ReminderActionType.POSTPONED)
+                    else -> ReminderReasonDialog.show(requireContext(), reminder, ReminderActionType.SKIPPED)
+                }
+            }
+            .show()
     }
 
     private fun toggleReminderDone(reminder: Reminder) {
