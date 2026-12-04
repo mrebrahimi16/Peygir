@@ -74,6 +74,30 @@ class MoreFragment : Fragment() {
         }
     }
 
+    private val createEncryptedBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            promptBackupPassword(confirmTwice = true) { pw ->
+                runBackupOp { BackupManager.exportEncrypted(requireContext(), uri, pw) }
+            }
+        }
+    }
+
+    private val openEncryptedRestoreLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            confirmRestore {
+                promptBackupPassword(confirmTwice = false) { pw ->
+                    runBackupOp(successRes = R.string.restore_success) {
+                        BackupManager.importEncrypted(requireContext(), uri, pw)
+                    }
+                }
+            }
+        }
+    }
+
     private val createCsvExportLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri -> if (uri != null) runBackupOp { BackupManager.exportPurchasesCsv(requireContext(), uri) } }
@@ -91,6 +115,13 @@ class MoreFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val prefs = AppPrefs(requireContext())
+
+        binding.btnOpenNotes.setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, NotesFragment())
+                .addToBackStack(null)
+                .commit()
+        }
 
         binding.btnManageTags.setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -131,6 +162,12 @@ class MoreFragment : Fragment() {
         }
 
         // Backup & Export
+        binding.btnBackupEncrypted.setOnClickListener {
+            createEncryptedBackupLauncher.launch("peygir-backup.peygir.enc")
+        }
+        binding.btnRestoreEncrypted.setOnClickListener {
+            openEncryptedRestoreLauncher.launch(arrayOf("*/*"))
+        }
         binding.btnBackupDb.setOnClickListener {
             createDbBackupLauncher.launch("peygir-backup.db")
         }
@@ -198,6 +235,43 @@ class MoreFragment : Fragment() {
         }
 
         refreshStatuses()
+    }
+
+    private fun promptBackupPassword(confirmTwice: Boolean, onPassword: (String) -> Unit) {
+        val ctx = requireContext()
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val etPw = EditText(ctx).apply {
+            hint = getString(R.string.hint_backup_password)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        container.addView(etPw)
+        val etConfirm = if (confirmTwice) {
+            EditText(ctx).apply {
+                hint = getString(R.string.hint_confirm_password)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }.also { container.addView(it) }
+        } else null
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.backup_password_title)
+            .setView(container)
+            .setPositiveButton(R.string.confirm) { _, _ ->
+                val pw = PersianText.normalizeDigits(etPw.text?.toString().orEmpty())
+                if (pw.length < 4) {
+                    Snackbar.make(binding.root, R.string.error_password_too_short, Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (etConfirm != null && pw != PersianText.normalizeDigits(etConfirm.text?.toString().orEmpty())) {
+                    Snackbar.make(binding.root, R.string.error_password_mismatch, Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                onPassword(pw)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun confirmRestore(onConfirm: () -> Unit) {

@@ -19,6 +19,13 @@
             android:textAppearance="?attr/textAppearanceTitleLarge" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_open_notes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/btn_open_notes" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_manage_tags"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
@@ -96,6 +103,22 @@
                     android:layout_height="wrap_content"
                     android:text="@string/backup_section_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_backup_encrypted"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/btn_backup_encrypted" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_restore_encrypted"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/btn_restore_encrypted" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_backup_db"

@@ -125,3 +125,17 @@ data class DayLog(
     val jm: Int,
     val jd: Int
 )
+
+@Entity(
+    tableName = "notes",
+    indices = [Index(value = ["updated_epoch_millis"])]
+)
+data class NoteEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val body: String = "",
+    @ColumnInfo(name = "updated_epoch_millis") val updatedEpochMillis: Long,
+    @ColumnInfo(name = "updated_jy") val updatedJy: Int,
+    @ColumnInfo(name = "updated_jm") val updatedJm: Int,
+    @ColumnInfo(name = "updated_jd") val updatedJd: Int
+)
