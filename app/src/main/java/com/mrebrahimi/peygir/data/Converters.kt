@@ -28,6 +28,12 @@ class Converters {
     fun toReminderStatus(value: String): ReminderStatus = ReminderStatus.valueOf(value)
 
     @TypeConverter
+    fun fromReminderActionType(value: ReminderActionType): String = value.name
+
+    @TypeConverter
+    fun toReminderActionType(value: String): ReminderActionType = ReminderActionType.valueOf(value)
+
+    @TypeConverter
     fun fromIntList(values: List<Int>): String = values.joinToString(",")
 
     @TypeConverter

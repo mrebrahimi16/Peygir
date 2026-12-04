@@ -27,9 +27,13 @@ import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.PurchaseChannel
 import com.mrebrahimi.peygir.data.PurchaseItemStatus
 import com.mrebrahimi.peygir.data.PurchaseWithTags
+import com.mrebrahimi.peygir.data.ReminderActionLog
+import com.mrebrahimi.peygir.data.ReminderActionType
+import com.mrebrahimi.peygir.data.RepeatUnit
 import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.Subtag
 import com.mrebrahimi.peygir.data.TripStatus
+import com.mrebrahimi.peygir.reminder.RecurrenceEngine
 import java.time.Instant
 import java.time.ZoneId
 import com.mrebrahimi.peygir.databinding.FragmentReportsBinding
@@ -56,15 +60,19 @@ class ReportsFragment : Fragment() {
     private var selectedSubtagId: Long? = null
     private var selectedChannel: String? = null
 
+    private enum class ListMode { ITEMS, TRIPS, TASKS }
+
     private var allItems: List<PurchaseWithTags> = emptyList()
     private var allTrips: List<ShoppingTrip> = emptyList()
-    private var showTripsMode: Boolean = false
+    private var allReminderLogs: List<ReminderActionLog> = emptyList()
+    private var listMode: ListMode = ListMode.ITEMS
     private var majorTags: List<MajorTag> = emptyList()
     private var subtags: List<Subtag> = emptyList()
     private var currentQuery: String = ""
 
     private lateinit var adapter: PurchaseAdapter
     private lateinit var tripAdapter: TripAdapter
+    private lateinit var taskLogAdapter: TaskLogSummaryAdapter
     private lateinit var prefs: AppPrefs
 
     override fun onCreateView(
@@ -96,9 +104,34 @@ class ReportsFragment : Fragment() {
                 .show(parentFragmentManager, "edit_trip")
         }
 
+        taskLogAdapter = TaskLogSummaryAdapter { row ->
+            val details = row.logs.joinToString("\n") { log ->
+                val date = JalaliDate(log.jy, log.jm, log.jd).formatNumeric()
+                val typeLabel = if (log.actionType == ReminderActionType.POSTPONED) {
+                    getString(R.string.action_label_postponed)
+                } else {
+                    getString(R.string.action_label_skipped)
+                }
+                "$date • $typeLabel: ${log.reasonText}"
+            }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(row.title)
+                .setMessage(details)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+        }
+
         binding.chipGroupListMode.setOnCheckedStateChangeListener { _, checkedIds ->
-            showTripsMode = checkedIds.firstOrNull() == R.id.chip_mode_trips
-            binding.rvPurchases.adapter = if (showTripsMode) tripAdapter else adapter
+            listMode = when (checkedIds.firstOrNull()) {
+                R.id.chip_mode_trips -> ListMode.TRIPS
+                R.id.chip_mode_tasks -> ListMode.TASKS
+                else -> ListMode.ITEMS
+            }
+            binding.rvPurchases.adapter = when (listMode) {
+                ListMode.ITEMS -> adapter
+                ListMode.TRIPS -> tripAdapter
+                ListMode.TASKS -> taskLogAdapter
+            }
             renderListOnly()
         }
 
@@ -177,9 +210,10 @@ class ReportsFragment : Fragment() {
                     db.purchaseDao().observeAllWithTags(),
                     db.tagDao().observeMajorTags(),
                     db.tagDao().observeAllSubtags(),
-                    db.shoppingTripDao().observeAll()
-                ) { items, majors, subs, trips ->
-                    listOf(items, majors, subs, trips)
+                    db.shoppingTripDao().observeAll(),
+                    db.reminderLogDao().observeAll()
+                ) { items, majors, subs, trips, rLogs ->
+                    listOf(items, majors, subs, trips, rLogs)
                 }.collect { tuple ->
                     @Suppress("UNCHECKED_CAST")
                     allItems = tuple[0] as List<PurchaseWithTags>
@@ -189,6 +223,8 @@ class ReportsFragment : Fragment() {
                     subtags = tuple[2] as List<Subtag>
                     @Suppress("UNCHECKED_CAST")
                     allTrips = tuple[3] as List<ShoppingTrip>
+                    @Suppress("UNCHECKED_CAST")
+                    allReminderLogs = tuple[4] as List<ReminderActionLog>
                     renderAll()
                 }
             }
@@ -299,7 +335,58 @@ class ReportsFragment : Fragment() {
     }
 
     private fun renderListOnly() {
-        if (showTripsMode) {
+        binding.tvTasksSummary.visibility = if (listMode == ListMode.TASKS) View.VISIBLE else View.GONE
+
+        if (listMode == ListMode.TASKS) {
+            val inRangeLogs = allReminderLogs.filter { log ->
+                val d = JalaliDate(log.jy, log.jm, log.jd)
+                val inDate = d >= fromDate && d <= toDate
+                val matchesQuery = currentQuery.isEmpty() ||
+                    PersianText.normalizeItemKey(log.reminderTitle).contains(currentQuery) ||
+                    PersianText.normalizeItemKey(log.reasonText).contains(currentQuery)
+                inDate && matchesQuery
+            }
+
+            val totalPostponed = inRangeLogs.count { it.actionType == ReminderActionType.POSTPONED }
+            val totalSkipped = inRangeLogs.count { it.actionType == ReminderActionType.SKIPPED }
+            val topReasons = inRangeLogs.groupingBy { it.reasonText }.eachCount()
+                .entries.sortedByDescending { it.value }.take(3)
+                .joinToString(" • ") { "${it.key} (${PersianText.toPersianDigits(it.value.toString())})" }
+            binding.tvTasksSummary.text = getString(
+                R.string.tasks_report_summary_fmt,
+                PersianText.toPersianDigits(totalPostponed.toString()),
+                PersianText.toPersianDigits(totalSkipped.toString()),
+                topReasons.ifBlank { "—" }
+            )
+
+            val grouped = inRangeLogs.groupBy { it.reminderId to it.reminderTitle }
+            val rows = grouped.map { (key, logs) ->
+                val latest = logs.maxBy { it.epochMillis }
+                val postponed = logs.count { it.actionType == ReminderActionType.POSTPONED }
+                val skipped = logs.count { it.actionType == ReminderActionType.SKIPPED }
+                val topReason = logs.groupingBy { it.reasonText }.eachCount()
+                    .maxByOrNull { it.value }?.key ?: "—"
+                TaskLogRow(
+                    reminderId = key.first,
+                    title = key.second,
+                    repeatUnit = latest.repeatUnit,
+                    postponedCount = postponed,
+                    skippedCount = skipped,
+                    topReason = topReason,
+                    latestDate = JalaliDate(latest.jy, latest.jm, latest.jd),
+                    logs = logs.sortedByDescending { it.epochMillis }
+                )
+            }.sortedWith(
+                compareByDescending<TaskLogRow> { it.repeatUnit != RepeatUnit.NONE }
+                    .thenByDescending { it.postponedCount + it.skippedCount }
+            )
+
+            taskLogAdapter.submitList(rows)
+            binding.tvEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+            return
+        }
+
+        if (listMode == ListMode.TRIPS) {
             val tripRows = allTrips.mapNotNull { trip ->
                 val d = JalaliDate(trip.jy, trip.jm, trip.jd)
                 if (d < fromDate || d > toDate) return@mapNotNull null
@@ -481,6 +568,62 @@ private class TripAdapter(
         private val DIFF = object : DiffUtil.ItemCallback<TripRow>() {
             override fun areItemsTheSame(a: TripRow, b: TripRow): Boolean = a.trip.id == b.trip.id
             override fun areContentsTheSame(a: TripRow, b: TripRow): Boolean = a == b
+        }
+    }
+}
+
+private data class TaskLogRow(
+    val reminderId: Long,
+    val title: String,
+    val repeatUnit: RepeatUnit,
+    val postponedCount: Int,
+    val skippedCount: Int,
+    val topReason: String,
+    val latestDate: JalaliDate,
+    val logs: List<ReminderActionLog>
+)
+
+private class TaskLogSummaryAdapter(
+    private val onClick: (TaskLogRow) -> Unit
+) : ListAdapter<TaskLogRow, TaskLogSummaryAdapter.VH>(DIFF) {
+
+    class VH(val binding: ItemPurchaseBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val binding = ItemPurchaseBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return VH(binding)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val row = getItem(position)
+        val ctx = holder.itemView.context
+        val repeatBadge = if (row.repeatUnit != RepeatUnit.NONE) {
+            RecurrenceEngine.formatRepeatPersian(1, row.repeatUnit)
+        } else {
+            ctx.getString(R.string.repeat_one_time)
+        }
+        holder.binding.tvItemName.text = "${row.title} ($repeatBadge)"
+        val total = row.postponedCount + row.skippedCount
+        holder.binding.tvPrice.text = ctx.getString(
+            R.string.task_log_total_fmt,
+            PersianText.toPersianDigits(total.toString())
+        )
+        holder.binding.tvTags.text = ctx.getString(
+            R.string.task_log_counts_fmt,
+            PersianText.toPersianDigits(row.postponedCount.toString()),
+            PersianText.toPersianDigits(row.skippedCount.toString()),
+            row.topReason
+        )
+        holder.binding.tvQtyDate.text = row.latestDate.formatNumeric()
+        holder.itemView.setOnClickListener { onClick(row) }
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<TaskLogRow>() {
+            override fun areItemsTheSame(a: TaskLogRow, b: TaskLogRow): Boolean =
+                a.reminderId == b.reminderId && a.title == b.title
+
+            override fun areContentsTheSame(a: TaskLogRow, b: TaskLogRow): Boolean = a == b
         }
     }
 }

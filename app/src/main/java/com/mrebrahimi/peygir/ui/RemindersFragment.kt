@@ -24,6 +24,7 @@ import com.mrebrahimi.peygir.adviser.SmartAdviserEngine
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderSource
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
@@ -66,6 +67,19 @@ class RemindersFragment : Fragment() {
             onClick = { reminder ->
                 ReminderSheetDialogFragment.newInstance(reminder.id)
                     .show(parentFragmentManager, "edit_reminder")
+            },
+            onLongClick = { reminder ->
+                val options = arrayOf(
+                    getString(R.string.action_postpone_with_reason),
+                    getString(R.string.action_skip_with_reason)
+                )
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(reminder.title)
+                    .setItems(options) { _, which ->
+                        val type = if (which == 0) ReminderActionType.POSTPONED else ReminderActionType.SKIPPED
+                        ReminderReasonDialog.show(requireContext(), reminder, type)
+                    }
+                    .show()
             },
             onToggleDone = { reminder, isChecked ->
                 handleCheckToggle(reminder, isChecked)
@@ -271,6 +285,7 @@ class RemindersFragment : Fragment() {
 
 private class ReminderListAdapter(
     private val onClick: (Reminder) -> Unit,
+    private val onLongClick: (Reminder) -> Unit,
     private val onToggleDone: (Reminder, Boolean) -> Unit
 ) : ListAdapter<Reminder, ReminderListAdapter.VH>(DIFF) {
 
@@ -318,6 +333,10 @@ private class ReminderListAdapter(
         }
 
         holder.itemView.setOnClickListener { onClick(r) }
+        holder.itemView.setOnLongClickListener {
+            onLongClick(r)
+            true
+        }
     }
 
     companion object {

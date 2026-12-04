@@ -9,9 +9,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.RepeatUnit
 import com.mrebrahimi.peygir.databinding.ActivityAlarmBinding
+import com.mrebrahimi.peygir.ui.ReminderReasonDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,13 +49,15 @@ class AlarmActivity : AppCompatActivity() {
         if (reminderId <= 0L) {
             binding.btnAlarmSnooze10m.visibility = View.GONE
             binding.btnAlarmSnooze1h.visibility = View.GONE
+            binding.btnAlarmSkip.visibility = View.GONE
         }
 
         AlarmRinger.start(this)
 
         binding.btnAlarmClose.setOnClickListener { handleClose() }
-        binding.btnAlarmSnooze10m.setOnClickListener { handleSnooze(10 * 60_000L) }
-        binding.btnAlarmSnooze1h.setOnClickListener { handleSnooze(60 * 60_000L) }
+        binding.btnAlarmSnooze10m.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 10 * 60_000L) }
+        binding.btnAlarmSnooze1h.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 60 * 60_000L) }
+        binding.btnAlarmSkip.setOnClickListener { handlePostponeOrSkip(ReminderActionType.SKIPPED, null) }
     }
 
     private fun handleClose() {
@@ -86,7 +90,7 @@ class AlarmActivity : AppCompatActivity() {
         }
     }
 
-    private fun handleSnooze(delayMillis: Long) {
+    private fun handlePostponeOrSkip(actionType: ReminderActionType, fixedDelayMillis: Long?) {
         AlarmRinger.stop()
         NotificationManagerCompat.from(this).cancel(reminderId.toInt())
 
@@ -97,16 +101,20 @@ class AlarmActivity : AppCompatActivity() {
 
         val db = (applicationContext as PeygirApp).database
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                val reminder = db.reminderDao().getById(reminderId) ?: return@withContext
-                val updated = reminder.copy(
-                    status = ReminderStatus.SNOOZED,
-                    snoozedUntil = System.currentTimeMillis() + delayMillis
-                )
-                db.reminderDao().update(updated)
-                AlarmScheduler.scheduleNext(this@AlarmActivity, updated)
+            val reminder = withContext(Dispatchers.IO) {
+                db.reminderDao().getById(reminderId)
             }
-            finish()
+            if (reminder == null) {
+                finish()
+                return@launch
+            }
+            ReminderReasonDialog.show(
+                context = this@AlarmActivity,
+                reminder = reminder,
+                actionType = actionType,
+                fixedDelayMillis = fixedDelayMillis,
+                onCompleted = { finish() }
+            )
         }
     }
 

@@ -79,4 +79,13 @@
             android:textColor="#FFFFFF" />
     </LinearLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_alarm_skip"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/alarm_btn_skip"
+        android:textColor="#E2E8F0" />
+
 </LinearLayout>

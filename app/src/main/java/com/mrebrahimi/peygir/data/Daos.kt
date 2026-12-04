@@ -218,3 +218,15 @@ interface ShoppingTripDao {
     @Query("SELECT * FROM shopping_trips ORDER BY epoch_millis DESC, id DESC")
     suspend fun getAll(): List<ShoppingTrip>
 }
+
+@Dao
+interface ReminderLogDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(log: ReminderActionLog): Long
+
+    @Query("SELECT * FROM reminder_logs ORDER BY epoch_millis DESC, id DESC")
+    fun observeAll(): Flow<List<ReminderActionLog>>
+
+    @Query("SELECT * FROM reminder_logs ORDER BY epoch_millis DESC, id DESC")
+    suspend fun getAll(): List<ReminderActionLog>
+}
