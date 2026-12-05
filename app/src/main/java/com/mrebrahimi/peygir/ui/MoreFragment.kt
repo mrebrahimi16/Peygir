@@ -116,13 +116,6 @@ class MoreFragment : Fragment() {
 
         val prefs = AppPrefs(requireContext())
 
-        binding.btnOpenNotes.setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragment_container, NotesFragment())
-                .addToBackStack(null)
-                .commit()
-        }
-
         binding.btnManageTags.setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragment_container, TagManagerFragment())

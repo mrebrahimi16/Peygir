@@ -258,4 +258,12 @@
     <string name="task_log_total_fmt">%1$s بار</string>
     <string name="task_log_counts_fmt">تعویق: %1$s • رد شده: %2$s • دلیل غالب: %3$s</string>
     <string name="ok">باشه</string>
+    <string name="reason_rescheduled_fmt">انتقال به %1$s</string>
+    <string name="today_status_postponed_fmt">تعویق (%1$s)</string>
+    <string name="today_status_skipped_fmt">رد شده (%1$s)</string>
+    <string name="drawer_settings">تنظیمات و پشتیبان‌گیری</string>
+    <string name="drawer_all_reminders">همه یادآورها</string>
+    <string name="drawer_manage_tags">مدیریت دسته‌ها</string>
+    <string name="label_shopping_cart">سبد خرید</string>
+    <string name="cart_none">بدون سبد (تکی)</string>
 </resources>

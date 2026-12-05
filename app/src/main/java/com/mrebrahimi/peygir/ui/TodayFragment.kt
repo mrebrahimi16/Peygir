@@ -17,13 +17,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.mrebrahimi.peygir.MainActivity
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionLog
 import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.databinding.FragmentTodayBinding
@@ -48,7 +48,8 @@ class TodayFragment : Fragment() {
         val hasAlarm: Boolean,
         val isDone: Boolean,
         val reminder: Reminder? = null,
-        val dayLog: DayLog? = null
+        val dayLog: DayLog? = null,
+        val actionLog: ReminderActionLog? = null
     )
 
     override fun onCreateView(
@@ -64,9 +65,6 @@ class TodayFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.tvTodayDate.text = today.formatLong()
-        binding.btnSettings.setOnClickListener {
-            (activity as? MainActivity)?.openSettings()
-        }
         binding.btnAllReminders.setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragment_container, RemindersFragment())
@@ -79,17 +77,22 @@ class TodayFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
                     db.reminderDao().observeAll(),
-                    db.dayLogDao().observeByJalaliMonth(today.year, today.month)
-                ) { reminders, logs ->
-                    reminders to logs
-                }.collect { (reminders, logs) ->
-                    renderToday(reminders, logs)
+                    db.dayLogDao().observeByJalaliMonth(today.year, today.month),
+                    db.reminderLogDao().observeAll()
+                ) { reminders, logs, actionLogs ->
+                    Triple(reminders, logs, actionLogs)
+                }.collect { (reminders, logs, actionLogs) ->
+                    renderToday(reminders, logs, actionLogs)
                 }
             }
         }
     }
 
-    private fun renderToday(allReminders: List<Reminder>, monthLogs: List<DayLog>) {
+    private fun renderToday(
+        allReminders: List<Reminder>,
+        monthLogs: List<DayLog>,
+        allActionLogs: List<ReminderActionLog>
+    ) {
         if (_binding == null) return
         val zone = ZoneId.systemDefault()
         val dayStart = Instant.ofEpochMilli(today.toEpochMillis(0, zone))
@@ -122,15 +125,39 @@ class TodayFragment : Fragment() {
             )
         }
 
+        val todayActionLogs = allActionLogs.filter {
+            it.jy == today.year && it.jm == today.month && it.jd == today.day
+        }
+        val latestActionByReminder = todayActionLogs.groupBy { it.reminderId }
+            .mapValues { (_, logs) -> logs.maxByOrNull { it.epochMillis } }
+
         val entries = mutableListOf<TodayEntry>()
+        val shownReminderIds = HashSet<Long>()
         for (r in todayReminders) {
+            shownReminderIds.add(r.id)
             entries.add(
                 TodayEntry(
                     timeMinutes = r.timeOfDayMinutes,
                     title = r.title,
                     hasAlarm = true,
                     isDone = r.status == ReminderStatus.DONE,
-                    reminder = r
+                    reminder = r,
+                    actionLog = latestActionByReminder[r.id]
+                )
+            )
+        }
+        for ((remId, log) in latestActionByReminder) {
+            if (log == null || shownReminderIds.contains(remId)) continue
+            val existingRem = allReminders.firstOrNull { it.id == remId }
+            val lt = Instant.ofEpochMilli(log.epochMillis).atZone(zone).toLocalTime()
+            entries.add(
+                TodayEntry(
+                    timeMinutes = existingRem?.timeOfDayMinutes ?: (lt.hour * 60 + lt.minute),
+                    title = log.reminderTitle,
+                    hasAlarm = true,
+                    isDone = false,
+                    reminder = existingRem,
+                    actionLog = log
                 )
             )
         }
@@ -182,6 +209,9 @@ class TodayFragment : Fragment() {
                 }
             }
 
+            val redColor = 0xFFDC2626.toInt()
+            val actionLog = entry.actionLog
+
             val icon = ImageView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(48, 48).apply {
                     marginEnd = 24
@@ -189,16 +219,40 @@ class TodayFragment : Fragment() {
                 setImageResource(
                     if (entry.hasAlarm) R.drawable.ic_bell_outline else R.drawable.ic_circle_outline
                 )
+                if (actionLog != null && !entry.isDone) {
+                    setColorFilter(redColor)
+                }
+            }
+
+            val titleCol = LinearLayout(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                orientation = LinearLayout.VERTICAL
             }
 
             val titleTv = TextView(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 text = entry.title
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
                 if (entry.isDone) {
                     paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                     alpha = 0.55f
+                } else if (actionLog != null) {
+                    setTextColor(redColor)
                 }
+            }
+            titleCol.addView(titleTv)
+
+            if (actionLog != null && !entry.isDone) {
+                val statusText = if (actionLog.actionType == ReminderActionType.POSTPONED) {
+                    getString(R.string.today_status_postponed_fmt, actionLog.reasonText)
+                } else {
+                    getString(R.string.today_status_skipped_fmt, actionLog.reasonText)
+                }
+                val subTv = TextView(ctx).apply {
+                    text = statusText
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+                    setTextColor(redColor)
+                }
+                titleCol.addView(subTv)
             }
 
             val timeStr = PersianText.toPersianDigits(
@@ -207,11 +261,15 @@ class TodayFragment : Fragment() {
             val timeTv = TextView(ctx).apply {
                 text = timeStr
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                alpha = 0.7f
+                if (actionLog != null && !entry.isDone) {
+                    setTextColor(redColor)
+                } else {
+                    alpha = 0.7f
+                }
             }
 
             row.addView(icon)
-            row.addView(titleTv)
+            row.addView(titleCol)
             if (entry.reminder != null) {
                 val actionTv = TextView(ctx).apply {
                     text = getString(R.string.btn_postpone_skip_short)

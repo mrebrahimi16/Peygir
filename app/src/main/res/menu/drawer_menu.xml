@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/drawer_settings"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/drawer_settings" />
+    <item
+        android:id="@+id/drawer_all_reminders"
+        android:icon="@drawable/ic_bell_outline"
+        android:title="@string/drawer_all_reminders" />
+    <item
+        android:id="@+id/drawer_manage_tags"
+        android:title="@string/drawer_manage_tags" />
+</menu>

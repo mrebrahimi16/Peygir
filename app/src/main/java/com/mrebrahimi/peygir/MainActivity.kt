@@ -5,8 +5,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
 import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.core.AppPrefs
@@ -18,9 +20,11 @@ import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
 import com.mrebrahimi.peygir.ui.NotesFragment
 import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
+import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
 import com.mrebrahimi.peygir.ui.ShopFragment
 import com.mrebrahimi.peygir.ui.ShoppingTripSheetDialogFragment
+import com.mrebrahimi.peygir.ui.TagManagerFragment
 import com.mrebrahimi.peygir.ui.TodayFragment
 
 class MainActivity : AppCompatActivity() {
@@ -39,6 +43,42 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             showTab(TodayFragment(), TAG_TODAY)
         }
+
+        binding.topAppBar.setNavigationOnClickListener {
+            binding.drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        binding.navDrawer.setNavigationItemSelectedListener { menuItem ->
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            when (menuItem.itemId) {
+                R.id.drawer_settings -> openSettings()
+                R.id.drawer_all_reminders -> {
+                    supportFragmentManager.beginTransaction()
+                        .replace(R.id.fragment_container, RemindersFragment())
+                        .addToBackStack(BACKSTACK_SETTINGS)
+                        .commit()
+                }
+                R.id.drawer_manage_tags -> {
+                    supportFragmentManager.beginTransaction()
+                        .replace(R.id.fragment_container, TagManagerFragment())
+                        .addToBackStack(BACKSTACK_SETTINGS)
+                        .commit()
+                }
+                else -> return@setNavigationItemSelectedListener false
+            }
+            true
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    binding.drawerLayout.closeDrawer(GravityCompat.START)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             supportFragmentManager.popBackStack(BACKSTACK_SETTINGS, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)

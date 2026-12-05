@@ -19,13 +19,6 @@
             android:textAppearance="?attr/textAppearanceTitleLarge" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_open_notes"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/btn_open_notes" />
-
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_manage_tags"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"

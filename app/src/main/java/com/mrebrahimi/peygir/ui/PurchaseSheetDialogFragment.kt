@@ -22,6 +22,8 @@ import com.mrebrahimi.peygir.data.DefaultTagSeeder
 import com.mrebrahimi.peygir.data.ItemSuggestion
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.Purchase
+import com.mrebrahimi.peygir.data.PurchaseItemStatus
+import com.mrebrahimi.peygir.data.ShoppingTrip
 import com.mrebrahimi.peygir.data.Subtag
 import com.mrebrahimi.peygir.databinding.SheetPurchaseBinding
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var majorTags: List<MajorTag> = emptyList()
     private var subtags: List<Subtag> = emptyList()
+    private var allTrips: List<ShoppingTrip> = emptyList()
     private var pendingMajorId: Long? = null
     private var pendingSubtagId: Long? = null
 
@@ -86,6 +89,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             withContext(Dispatchers.IO) {
                 DefaultTagSeeder.seedIfEmpty(db.tagDao())
                 majorTags = db.tagDao().getAllMajorTags()
+                allTrips = db.shoppingTripDao().getAll()
                 if (purchaseId > 0L) {
                     editingPurchase = db.purchaseDao().getById(purchaseId)
                 }
@@ -117,6 +121,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             }
             updateDateButtonText()
             setupMajorSpinner()
+            setupCartSpinner()
         }
 
         binding.btnPickDate.setOnClickListener {
@@ -134,6 +139,30 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun updateDateButtonText() {
         binding.btnPickDate.text = getString(R.string.date_label_format, selectedDate.formatLong())
+    }
+
+    private fun setupCartSpinner() {
+        val labels = mutableListOf(getString(R.string.cart_none))
+        labels.addAll(allTrips.map { trip ->
+            val dateStr = JalaliDate(trip.jy, trip.jm, trip.jd).formatNumeric()
+            "${trip.title.ifBlank { getString(R.string.nav_shop) }} ($dateStr)"
+        })
+        val adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_item,
+            labels
+        ).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        binding.spinnerCart.adapter = adapter
+        val currentTripId = editingPurchase?.tripId
+        val idx = if (currentTripId == null) {
+            0
+        } else {
+            val found = allTrips.indexOfFirst { it.id == currentTripId }
+            if (found >= 0) found + 1 else 0
+        }
+        binding.spinnerCart.setSelection(idx)
     }
 
     private fun setupMajorSpinner() {
@@ -252,6 +281,8 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         val subtag = subtags.getOrNull(binding.spinnerSubtag.selectedItemPosition) ?: return
         val unit = binding.etUnit.text?.toString()?.trim().orEmpty().ifEmpty { "عدد" }
         val note = binding.etNote.text?.toString()?.trim().orEmpty()
+        val cartPos = binding.spinnerCart.selectedItemPosition
+        val selectedTripId = if (cartPos <= 0) null else allTrips.getOrNull(cartPos - 1)?.id
 
         val purchase = Purchase(
             id = editingPurchase?.id ?: 0L,
@@ -266,7 +297,10 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             jy = selectedDate.year,
             jm = selectedDate.month,
             jd = selectedDate.day,
-            note = note
+            note = note,
+            tripId = selectedTripId,
+            itemStatus = editingPurchase?.itemStatus ?: PurchaseItemStatus.BOUGHT.name,
+            wasPlanned = editingPurchase?.wasPlanned ?: true
         )
 
         val db = (requireContext().applicationContext as PeygirApp).database

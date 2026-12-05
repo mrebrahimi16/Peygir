@@ -91,8 +91,14 @@ class ReportsFragment : Fragment() {
         adapter = PurchaseAdapter(
             prefs = prefs,
             onClick = { item ->
-                PurchaseSheetDialogFragment.newInstance(item.purchase.id)
-                    .show(parentFragmentManager, "edit_purchase")
+                val tripId = item.purchase.tripId
+                if (tripId != null) {
+                    ShoppingTripSheetDialogFragment.newInstance(tripId = tripId)
+                        .show(parentFragmentManager, "edit_trip")
+                } else {
+                    PurchaseSheetDialogFragment.newInstance(item.purchase.id)
+                        .show(parentFragmentManager, "edit_purchase")
+                }
             },
             onLongClick = { item ->
                 confirmDelete(item)
@@ -291,7 +297,8 @@ class ReportsFragment : Fragment() {
             }
         }
 
-        val countStr = PersianText.toPersianDigits(inRange.size.toString())
+        val cartCount = inRange.mapNotNull { it.tripId }.distinct().size + inRange.count { it.tripId == null }
+        val countStr = PersianText.toPersianDigits(cartCount.toString())
         binding.donutChart.setData(slices, getString(R.string.donut_center_count, countStr))
         renderLegend(slices)
 

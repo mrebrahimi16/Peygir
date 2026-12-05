@@ -44,6 +44,14 @@
             android:layout_marginHorizontal="1dp"
             android:background="@drawable/bg_dot_event"
             android:visibility="gone" />
+
+        <View
+            android:id="@+id/dot_skipped"
+            android:layout_width="5dp"
+            android:layout_height="5dp"
+            android:layout_marginHorizontal="1dp"
+            android:background="@drawable/bg_dot_skipped"
+            android:visibility="gone" />
     </LinearLayout>
 
 </LinearLayout>

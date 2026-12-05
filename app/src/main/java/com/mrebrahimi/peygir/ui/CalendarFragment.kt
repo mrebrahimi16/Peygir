@@ -26,6 +26,8 @@ import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Purchase
 import com.mrebrahimi.peygir.data.PurchaseItemStatus
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionLog
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
 import com.mrebrahimi.peygir.data.ShoppingTrip
@@ -55,6 +57,7 @@ class CalendarFragment : Fragment() {
     private var allReminders: List<Reminder> = emptyList()
     private var monthDayLogs: List<DayLog> = emptyList()
     private var allTrips: List<ShoppingTrip> = emptyList()
+    private var allReminderLogs: List<ReminderActionLog> = emptyList()
     private var monthObserveJob: Job? = null
 
     private lateinit var dayAdapter: CalendarDayAdapter
@@ -115,9 +118,10 @@ class CalendarFragment : Fragment() {
                     db.purchaseDao().observeByJalaliMonth(currentYear, currentMonth),
                     db.reminderDao().observeAll(),
                     db.dayLogDao().observeByJalaliMonth(currentYear, currentMonth),
-                    db.shoppingTripDao().observeAll()
-                ) { purchases, reminders, logs, trips ->
-                    listOf(purchases, reminders, logs, trips)
+                    db.shoppingTripDao().observeAll(),
+                    db.reminderLogDao().observeAll()
+                ) { purchases, reminders, logs, trips, actionLogs ->
+                    listOf(purchases, reminders, logs, trips, actionLogs)
                 }.collect { tuple ->
                     @Suppress("UNCHECKED_CAST")
                     monthPurchases = tuple[0] as List<Purchase>
@@ -127,6 +131,8 @@ class CalendarFragment : Fragment() {
                     monthDayLogs = tuple[2] as List<DayLog>
                     @Suppress("UNCHECKED_CAST")
                     allTrips = tuple[3] as List<ShoppingTrip>
+                    @Suppress("UNCHECKED_CAST")
+                    allReminderLogs = tuple[4] as List<ReminderActionLog>
                     renderGrid()
                     renderSelectedDay()
                 }
@@ -167,6 +173,10 @@ class CalendarFragment : Fragment() {
         val tripDays = allTrips.filter { it.jy == currentYear && it.jm == currentMonth }.map { it.jd }
         val purchaseDays = (monthPurchases.map { it.jd } + tripDays).toSet()
         val logDays = monthDayLogs.map { it.jd }.toSet()
+        val skippedDays = allReminderLogs
+            .filter { it.jy == currentYear && it.jm == currentMonth }
+            .map { it.jd }
+            .toSet()
         val holidayDays = JalaliHolidays.forMonth(currentMonth).map { it.day }.toMutableSet()
         holidayDays.addAll(loadAssetHolidayDays(currentYear, currentMonth))
 
@@ -180,7 +190,8 @@ class CalendarFragment : Fragment() {
                     isSelected = (currentYear == selectedDate.year && currentMonth == selectedDate.month && d == selectedDate.day),
                     hasPurchase = purchaseDays.contains(d),
                     hasShopping = shoppingDays.contains(d),
-                    hasEvent = eventDays.contains(d) || holidayDays.contains(d) || logDays.contains(d)
+                    hasEvent = eventDays.contains(d) || holidayDays.contains(d) || logDays.contains(d),
+                    hasSkipped = skippedDays.contains(d)
                 )
             )
         }
@@ -204,7 +215,12 @@ class CalendarFragment : Fragment() {
             TypedValue.COMPLEX_UNIT_DIP, 10f, resources.displayMetrics
         ).toInt()
 
-        fun addDetailRow(dotRes: Int?, text: String, onClick: (() -> Unit)? = null) {
+        fun addDetailRow(
+            dotRes: Int?,
+            text: String,
+            textColor: Int? = null,
+            onClick: (() -> Unit)? = null
+        ) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -234,6 +250,7 @@ class CalendarFragment : Fragment() {
                 textDirection = View.TEXT_DIRECTION_RTL
                 gravity = Gravity.START
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+                if (textColor != null) setTextColor(textColor)
             }
             row.addView(tv)
             container.addView(row)
@@ -242,17 +259,58 @@ class CalendarFragment : Fragment() {
         val holidays = JalaliHolidays.forDate(selectedDate.month, selectedDate.day)
         holidays.forEach { addDetailRow(R.drawable.bg_dot_event, it.title) }
 
+        val redColor = 0xFFDC2626.toInt()
+        val dayActionLogs = allReminderLogs.filter {
+            it.jy == selectedDate.year && it.jm == selectedDate.month && it.jd == selectedDate.day
+        }
+        val actionLogByReminder = dayActionLogs.groupBy { it.reminderId }
+            .mapValues { (_, logs) -> logs.maxByOrNull { it.epochMillis } }
+
         val dayReminders = allReminders.filter { r ->
             r.status != ReminderStatus.DISMISSED &&
                 RecurrenceEngine.occurrencesBetween(r, dayStart, dayEnd, zone).isNotEmpty()
         }
+        val shownReminderIds = HashSet<Long>()
         for (r in dayReminders) {
-            val dotRes = if (r.type == ReminderType.SHOPPING) R.drawable.bg_dot_shopping else R.drawable.bg_dot_event
+            shownReminderIds.add(r.id)
+            val actionLog = actionLogByReminder[r.id]
+            val dotRes = when {
+                actionLog != null -> R.drawable.bg_dot_skipped
+                r.type == ReminderType.SHOPPING -> R.drawable.bg_dot_shopping
+                else -> R.drawable.bg_dot_event
+            }
             val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
-            addDetailRow(dotRes, "${r.title} (${PersianText.toPersianDigits(timeRaw)})") {
+            val baseText = "${r.title} (${PersianText.toPersianDigits(timeRaw)})"
+            val rowText = if (actionLog != null) {
+                val statusStr = if (actionLog.actionType == ReminderActionType.POSTPONED) {
+                    getString(R.string.today_status_postponed_fmt, actionLog.reasonText)
+                } else {
+                    getString(R.string.today_status_skipped_fmt, actionLog.reasonText)
+                }
+                "$baseText — $statusStr"
+            } else {
+                baseText
+            }
+            addDetailRow(dotRes, rowText, if (actionLog != null) redColor else null) {
                 ReminderSheetDialogFragment.newInstance(reminderId = r.id)
                     .show(parentFragmentManager, "edit_reminder")
             }
+        }
+        for ((remId, log) in actionLogByReminder) {
+            if (log == null || shownReminderIds.contains(remId)) continue
+            val statusStr = if (log.actionType == ReminderActionType.POSTPONED) {
+                getString(R.string.today_status_postponed_fmt, log.reasonText)
+            } else {
+                getString(R.string.today_status_skipped_fmt, log.reasonText)
+            }
+            val existingRem = allReminders.firstOrNull { it.id == remId }
+            val clickHandler: (() -> Unit)? = existingRem?.let {
+                {
+                    ReminderSheetDialogFragment.newInstance(reminderId = it.id)
+                        .show(parentFragmentManager, "edit_reminder")
+                }
+            }
+            addDetailRow(R.drawable.bg_dot_skipped, "${log.reminderTitle} — $statusStr", redColor, clickHandler)
         }
 
         val dayLogs = monthDayLogs.filter { it.jd == selectedDate.day }
@@ -336,7 +394,8 @@ private data class CalendarCell(
     val isSelected: Boolean = false,
     val hasPurchase: Boolean = false,
     val hasShopping: Boolean = false,
-    val hasEvent: Boolean = false
+    val hasEvent: Boolean = false,
+    val hasSkipped: Boolean = false
 )
 
 private class CalendarDayAdapter(
@@ -367,6 +426,7 @@ private class CalendarDayAdapter(
             holder.binding.dotPurchase.visibility = View.GONE
             holder.binding.dotShopping.visibility = View.GONE
             holder.binding.dotEvent.visibility = View.GONE
+            holder.binding.dotSkipped.visibility = View.GONE
             holder.itemView.setOnClickListener(null)
             return
         }
@@ -382,6 +442,7 @@ private class CalendarDayAdapter(
         holder.binding.dotPurchase.visibility = if (cell.hasPurchase) View.VISIBLE else View.GONE
         holder.binding.dotShopping.visibility = if (cell.hasShopping) View.VISIBLE else View.GONE
         holder.binding.dotEvent.visibility = if (cell.hasEvent) View.VISIBLE else View.GONE
+        holder.binding.dotSkipped.visibility = if (cell.hasSkipped) View.VISIBLE else View.GONE
         holder.itemView.setOnClickListener { onDayClick(cell.day) }
     }
 }

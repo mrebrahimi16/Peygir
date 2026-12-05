@@ -21,6 +21,8 @@ import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
 import com.mrebrahimi.peygir.data.Reminder
+import com.mrebrahimi.peygir.data.ReminderActionLog
+import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderSource
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.ReminderType
@@ -207,9 +209,27 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
         val db = (ctx.applicationContext as PeygirApp).database
         viewLifecycleOwner.lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                val id = if (editingReminder == null) {
+                val existing = editingReminder
+                val id = if (existing == null) {
                     db.reminderDao().insert(reminder)
                 } else {
+                    val oldDate = JalaliDate(existing.anchorJy, existing.anchorJm, existing.anchorJd)
+                    if (selectedDate > oldDate) {
+                        db.reminderLogDao().insert(
+                            ReminderActionLog(
+                                reminderId = existing.id,
+                                reminderTitle = title,
+                                repeatUnit = normalized.unit,
+                                actionType = ReminderActionType.POSTPONED,
+                                reasonKey = "RESCHEDULED",
+                                reasonText = ctx.getString(R.string.reason_rescheduled_fmt, selectedDate.formatNumeric()),
+                                epochMillis = System.currentTimeMillis(),
+                                jy = oldDate.year,
+                                jm = oldDate.month,
+                                jd = oldDate.day
+                            )
+                        )
+                    }
                     db.reminderDao().update(reminder)
                     reminder.id
                 }
