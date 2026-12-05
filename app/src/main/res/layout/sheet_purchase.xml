@@ -80,6 +80,7 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/label_shopping_cart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -92,6 +93,7 @@
             android:layout_height="44dp" />
 
         <LinearLayout
+            android:id="@+id/row_qty_unit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

@@ -266,4 +266,8 @@
     <string name="drawer_manage_tags">مدیریت دسته‌ها</string>
     <string name="label_shopping_cart">سبد خرید</string>
     <string name="cart_none">بدون سبد (تکی)</string>
+    <string name="add_chooser_direct_expense">ثبت هزینه مستقیم (دکتر، تاکسی، قبض…)</string>
+    <string name="add_direct_expense_title">ثبت هزینه مستقیم</string>
+    <string name="edit_direct_expense_title">ویرایش هزینه</string>
+    <string name="hint_direct_expense_title">عنوان هزینه (مثلاً ویزیت دکتر، اسنپ)</string>
 </resources>

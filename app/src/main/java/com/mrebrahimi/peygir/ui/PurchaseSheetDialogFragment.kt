@@ -44,6 +44,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
     private var allTrips: List<ShoppingTrip> = emptyList()
     private var pendingMajorId: Long? = null
     private var pendingSubtagId: Long? = null
+    private var isDirectExpense: Boolean = false
 
     private var suggestions: List<ItemSuggestion> = emptyList()
     private var suggestJob: Job? = null
@@ -77,6 +78,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         )
 
         val purchaseId = arguments?.getLong(ARG_PURCHASE_ID, -1L) ?: -1L
+        isDirectExpense = arguments?.getBoolean(ARG_DIRECT_EXPENSE, false) ?: false
         val prefillName = arguments?.getString(ARG_PREFILL_NAME)
         val prefillJy = arguments?.getInt(ARG_JY, -1) ?: -1
         val prefillJm = arguments?.getInt(ARG_JM, -1) ?: -1
@@ -98,8 +100,22 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             if (_binding == null) return@launch
 
             val existing = editingPurchase
+            if (existing != null && existing.tripId == null && !existing.wasPlanned) {
+                isDirectExpense = true
+            }
+            if (isDirectExpense) {
+                binding.sheetTitle.setText(
+                    if (existing != null) R.string.edit_direct_expense_title else R.string.add_direct_expense_title
+                )
+                binding.tilItemName.hint = getString(R.string.hint_direct_expense_title)
+                binding.rowQtyUnit.visibility = View.GONE
+                binding.labelShoppingCart.visibility = View.GONE
+                binding.spinnerCart.visibility = View.GONE
+            }
             if (existing != null) {
-                binding.sheetTitle.setText(R.string.edit_purchase_title)
+                if (!isDirectExpense) {
+                    binding.sheetTitle.setText(R.string.edit_purchase_title)
+                }
                 binding.etItemName.setText(existing.itemName)
                 binding.etQuantity.setText(existing.quantity.toString().removeSuffix(".0"))
                 binding.etUnit.setText(existing.unit, false)
@@ -261,13 +277,18 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         }
         binding.tilItemName.error = null
 
-        val qtyRaw = PersianText.normalizeDigits(binding.etQuantity.text?.toString().orEmpty()).trim()
-        val qty = qtyRaw.toDoubleOrNull()
-        if (qty == null || qty <= 0.0) {
-            binding.tilQuantity.error = getString(R.string.error_invalid_number)
-            return
+        val qty = if (isDirectExpense) {
+            1.0
+        } else {
+            val qtyRaw = PersianText.normalizeDigits(binding.etQuantity.text?.toString().orEmpty()).trim()
+            val parsed = qtyRaw.toDoubleOrNull()
+            if (parsed == null || parsed <= 0.0) {
+                binding.tilQuantity.error = getString(R.string.error_invalid_number)
+                return
+            }
+            binding.tilQuantity.error = null
+            parsed
         }
-        binding.tilQuantity.error = null
 
         val priceRaw = binding.etPrice.text?.toString().orEmpty()
         val priceRial = MoneyFormatter.parseInputToRial(priceRaw, prefs.currencyDisplay)
@@ -279,10 +300,14 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
 
         val major = majorTags.getOrNull(binding.spinnerMajorTag.selectedItemPosition) ?: return
         val subtag = subtags.getOrNull(binding.spinnerSubtag.selectedItemPosition) ?: return
-        val unit = binding.etUnit.text?.toString()?.trim().orEmpty().ifEmpty { "عدد" }
+        val unit = if (isDirectExpense) "عدد" else binding.etUnit.text?.toString()?.trim().orEmpty().ifEmpty { "عدد" }
         val note = binding.etNote.text?.toString()?.trim().orEmpty()
-        val cartPos = binding.spinnerCart.selectedItemPosition
-        val selectedTripId = if (cartPos <= 0) null else allTrips.getOrNull(cartPos - 1)?.id
+        val selectedTripId = if (isDirectExpense) {
+            null
+        } else {
+            val cartPos = binding.spinnerCart.selectedItemPosition
+            if (cartPos <= 0) null else allTrips.getOrNull(cartPos - 1)?.id
+        }
 
         val purchase = Purchase(
             id = editingPurchase?.id ?: 0L,
@@ -300,7 +325,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             note = note,
             tripId = selectedTripId,
             itemStatus = editingPurchase?.itemStatus ?: PurchaseItemStatus.BOUGHT.name,
-            wasPlanned = editingPurchase?.wasPlanned ?: true
+            wasPlanned = if (isDirectExpense) false else (editingPurchase?.wasPlanned ?: true)
         )
 
         val db = (requireContext().applicationContext as PeygirApp).database
@@ -344,11 +369,13 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
         private const val ARG_JY = "jy"
         private const val ARG_JM = "jm"
         private const val ARG_JD = "jd"
+        private const val ARG_DIRECT_EXPENSE = "direct_expense"
 
         fun newInstance(
             purchaseId: Long? = null,
             prefillName: String? = null,
-            date: JalaliDate? = null
+            date: JalaliDate? = null,
+            directExpense: Boolean = false
         ): PurchaseSheetDialogFragment {
             return PurchaseSheetDialogFragment().apply {
                 arguments = Bundle().apply {
@@ -359,6 +386,7 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
                         putInt(ARG_JM, date.month)
                         putInt(ARG_JD, date.day)
                     }
+                    if (directExpense) putBoolean(ARG_DIRECT_EXPENSE, true)
                 }
             }
         }
