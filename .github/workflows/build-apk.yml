@@ -2,9 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    tags:
+      - "v*"
   workflow_dispatch:
 
 jobs:
@@ -55,7 +54,7 @@ jobs:
   release:
     name: Build Signed Release APK
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: debug
 
     steps:
