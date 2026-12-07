@@ -9,7 +9,7 @@
     <string name="placeholder_section">%1$s — به‌زودی</string>
 
     <string name="add_chooser_title">افزودن مورد جدید</string>
-    <string name="add_chooser_purchase">ثبت خرید</string>
+    <string name="add_chooser_purchase">ثبت هزینه / خرید</string>
     <string name="add_chooser_reminder">ثبت یادآور / رویداد</string>
 
     <string name="add_purchase_title">ثبت خرید جدید</string>
@@ -271,4 +271,7 @@
     <string name="edit_direct_expense_title">ویرایش هزینه</string>
     <string name="hint_direct_expense_title">عنوان هزینه (مثلاً ویزیت دکتر، اسنپ)</string>
     <string name="hint_item_tags">برچسب‌ها (اختیاری، مثلاً #اسنپفود #مهمانی)</string>
+    <string name="expense_mode_fast">هزینه سریع</string>
+    <string name="expense_mode_cart">سبد خرید / لیست</string>
+    <string name="add_expense_sheet_title">ثبت هزینه / خرید</string>
 </resources>

@@ -14,8 +14,33 @@
             android:id="@+id/sheet_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/add_trip_title"
+            android:text="@string/add_expense_sheet_title"
             android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+        <com.google.android.material.chip.ChipGroup
+            xmlns:app="http://schemas.android.com/apk/res-auto"
+            android:id="@+id/chip_group_expense_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_mode_fast"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/expense_mode_fast" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_mode_cart"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/expense_mode_cart" />
+        </com.google.android.material.chip.ChipGroup>
 
         <RadioGroup
             android:id="@+id/rg_channel"
@@ -41,6 +66,7 @@
         </RadioGroup>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/til_trip_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -92,12 +118,14 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <View
+            android:id="@+id/divider_trip_items"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginVertical="12dp"
             android:background="?attr/colorOutlineVariant" />
 
         <TextView
+            android:id="@+id/tv_add_item_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/trip_add_item_section"

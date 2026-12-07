@@ -62,6 +62,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
 
     private val draftItems = mutableListOf<DraftBasketItem>()
     private var editingItemIdx: Int? = null
+    private var isFastMode: Boolean = true
     private lateinit var prefs: AppPrefs
 
     private data class DraftBasketItem(
@@ -165,7 +166,28 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
 
             updateDateAndTimeButtons()
             setupMajorSpinner()
+            if (existing != null) {
+                val useCart = existing.tripStatus == TripStatus.PLANNED.name || draftItems.size > 1
+                isFastMode = !useCart
+                if (useCart) {
+                    binding.chipModeCart.isChecked = true
+                } else {
+                    binding.chipModeFast.isChecked = true
+                    if (draftItems.size == 1) {
+                        loadItemForEdit(0)
+                    }
+                }
+            } else {
+                isFastMode = true
+                binding.chipModeFast.isChecked = true
+            }
+            applyExpenseModeUi(isFastMode)
             renderBasket()
+        }
+
+        binding.chipGroupExpenseMode.setOnCheckedStateChangeListener { _, checkedIds ->
+            isFastMode = checkedIds.firstOrNull() != R.id.chip_mode_cart
+            applyExpenseModeUi(isFastMode)
         }
 
         binding.btnPickDate.setOnClickListener {
@@ -202,6 +224,24 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         binding.btnSavePlanned.setOnClickListener { saveTrip(TripStatus.PLANNED) }
         binding.btnSaveTrip.setOnClickListener { saveTrip(TripStatus.COMPLETED) }
         binding.btnDeleteTrip.setOnClickListener { confirmDeleteTrip() }
+    }
+
+    private fun applyExpenseModeUi(fast: Boolean) {
+        val cartVis = if (fast) View.GONE else View.VISIBLE
+        binding.tilTripTitle.visibility = cartVis
+        binding.dividerTripItems.visibility = cartVis
+        binding.tvAddItemSection.visibility = cartVis
+        binding.tilQuantity.visibility = cartVis
+        binding.tilUnit.visibility = cartVis
+        binding.btnAddToBasket.visibility = cartVis
+        binding.basketItemsContainer.visibility = cartVis
+        binding.tvBasketTotal.visibility = cartVis
+        binding.btnSavePlanned.visibility = cartVis
+
+        binding.tilItemName.hint = getString(
+            if (fast) R.string.hint_direct_expense_title else R.string.hint_item_name
+        )
+        binding.btnSaveTrip.setText(if (fast) R.string.save else R.string.btn_save_trip)
     }
 
     private fun updateDateAndTimeButtons() {
@@ -292,13 +332,18 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         }
         binding.tilItemName.error = null
 
-        val qtyRaw = PersianText.normalizeDigits(binding.etQuantity.text?.toString().orEmpty()).trim()
-        val qty = qtyRaw.toDoubleOrNull()
-        if (qty == null || qty <= 0.0) {
-            if (showErrors) binding.tilQuantity.error = getString(R.string.error_invalid_number)
-            return null
+        val qty = if (isFastMode) {
+            1.0
+        } else {
+            val qtyRaw = PersianText.normalizeDigits(binding.etQuantity.text?.toString().orEmpty()).trim()
+            val parsed = qtyRaw.toDoubleOrNull()
+            if (parsed == null || parsed <= 0.0) {
+                if (showErrors) binding.tilQuantity.error = getString(R.string.error_invalid_number)
+                return null
+            }
+            binding.tilQuantity.error = null
+            parsed
         }
-        binding.tilQuantity.error = null
 
         val priceRaw = binding.etPrice.text?.toString()?.trim().orEmpty()
         val priceRial = if (priceRaw.isEmpty()) {
@@ -431,17 +476,23 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun saveTrip(targetStatus: TripStatus) {
-        val typedName = binding.etItemName.text?.toString()?.trim().orEmpty()
-        if (typedName.isNotEmpty()) {
-            val extra = readCurrentItem(showErrors = true) ?: return
-            val editIdx = editingItemIdx
-            if (editIdx != null && editIdx in draftItems.indices) {
-                draftItems[editIdx] = extra
-                editingItemIdx = null
-            } else {
-                draftItems.add(extra)
+        if (isFastMode) {
+            val single = readCurrentItem(showErrors = true) ?: return
+            draftItems.clear()
+            draftItems.add(single.copy(isBought = true))
+        } else {
+            val typedName = binding.etItemName.text?.toString()?.trim().orEmpty()
+            if (typedName.isNotEmpty()) {
+                val extra = readCurrentItem(showErrors = true) ?: return
+                val editIdx = editingItemIdx
+                if (editIdx != null && editIdx in draftItems.indices) {
+                    draftItems[editIdx] = extra
+                    editingItemIdx = null
+                } else {
+                    draftItems.add(extra)
+                }
+                clearCurrentItemFields()
             }
-            clearCurrentItemFields()
         }
 
         if (draftItems.isEmpty()) {
@@ -450,11 +501,15 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         val channel = if (binding.rbOnline.isChecked) PurchaseChannel.ONLINE.name else PurchaseChannel.IN_PERSON.name
-        val tripTitle = binding.etTripTitle.text?.toString()?.trim().orEmpty().ifEmpty {
-            if (draftItems.size == 1) {
-                draftItems.first().itemName
-            } else {
-                getString(R.string.trip_default_title_fmt, selectedDate.formatNumeric())
+        val tripTitle = if (isFastMode) {
+            draftItems.first().itemName
+        } else {
+            binding.etTripTitle.text?.toString()?.trim().orEmpty().ifEmpty {
+                if (draftItems.size == 1) {
+                    draftItems.first().itemName
+                } else {
+                    getString(R.string.trip_default_title_fmt, selectedDate.formatNumeric())
+                }
             }
         }
         val tripNote = binding.etTripNote.text?.toString()?.trim().orEmpty()
