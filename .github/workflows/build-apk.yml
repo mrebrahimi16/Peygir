@@ -124,28 +124,22 @@ jobs:
     needs: [ debug, release ]
 
     steps:
-      - name: Download Debug APK
-        uses: actions/download-artifact@v4
-        with:
-          name: app-debug-apk
-          path: release-assets
-
-      - name: Download Release APK (if signed)
+      - name: Download Release APK
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: app-release-apk
           path: release-assets
 
-      - name: Rename APKs and generate checksums
+      - name: Rename APK and generate checksums
         run: |
           TAG="${GITHUB_REF_NAME}"
           cd release-assets
           if [ -f app-release.apk ]; then
             mv app-release.apk "peygir-${TAG}.apk"
-          fi
-          if [ -f app-debug.apk ]; then
-            mv app-debug.apk "peygir-${TAG}-debug.apk"
+          else
+            echo "Error: app-release.apk not found."
+            exit 1
           fi
           for f in *.apk; do
             [ -e "$f" ] || continue
