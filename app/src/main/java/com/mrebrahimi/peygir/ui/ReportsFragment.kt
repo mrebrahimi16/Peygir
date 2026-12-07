@@ -398,10 +398,14 @@ class ReportsFragment : Fragment() {
                 val d = JalaliDate(trip.jy, trip.jm, trip.jd)
                 if (d < fromDate || d > toDate) return@mapNotNull null
                 if (selectedChannel != null && trip.channel != selectedChannel) return@mapNotNull null
-                val matchesQuery = currentQuery.isEmpty() ||
-                    PersianText.normalizeItemKey(trip.title).contains(currentQuery)
-                if (!matchesQuery) return@mapNotNull null
                 val itemsInTrip = allItems.filter { it.purchase.tripId == trip.id }
+                val matchesQuery = currentQuery.isEmpty() ||
+                    PersianText.normalizeItemKey(trip.title).contains(currentQuery) ||
+                    itemsInTrip.any {
+                        it.purchase.itemKey.contains(currentQuery) ||
+                            PersianText.normalizeItemKey(it.purchase.tags).contains(currentQuery)
+                    }
+                if (!matchesQuery) return@mapNotNull null
                 val boughtCount = itemsInTrip.count { it.purchase.itemStatus == PurchaseItemStatus.BOUGHT.name }
                 val unavailableCount = itemsInTrip.count { it.purchase.itemStatus == PurchaseItemStatus.UNAVAILABLE.name }
                 val extraCount = itemsInTrip.count { !it.purchase.wasPlanned }
@@ -425,7 +429,8 @@ class ReportsFragment : Fragment() {
             val matchesQuery = currentQuery.isEmpty() ||
                 p.itemKey.contains(currentQuery) ||
                 PersianText.normalizeItemKey(row.majorName).contains(currentQuery) ||
-                PersianText.normalizeItemKey(row.subtagName).contains(currentQuery)
+                PersianText.normalizeItemKey(row.subtagName).contains(currentQuery) ||
+                PersianText.normalizeItemKey(p.tags).contains(currentQuery)
             inDate && matchesChannel && matchesMajor && matchesSub && matchesQuery
         }
         adapter.submitList(filtered)
@@ -486,7 +491,8 @@ private class PurchaseAdapter(
             p.totalPriceRial <= 0L -> ctx.getString(R.string.price_unassigned)
             else -> MoneyFormatter.format(p.totalPriceRial, prefs.currencyDisplay)
         }
-        holder.binding.tvTags.text = ctx.getString(R.string.purchase_tags_format, row.majorName, row.subtagName)
+        val baseTags = ctx.getString(R.string.purchase_tags_format, row.majorName, row.subtagName)
+        holder.binding.tvTags.text = if (p.tags.isNotBlank()) "$baseTags • ${p.tags}" else baseTags
 
         val qtyText = PersianText.toPersianDigits(p.quantity.toString().removeSuffix(".0"))
         val dateText = JalaliDate(p.jy, p.jm, p.jd).formatNumeric()

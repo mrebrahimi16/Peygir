@@ -83,7 +83,8 @@ data class Purchase(
     ,
     @ColumnInfo(name = "trip_id") val tripId: Long? = null,
     @ColumnInfo(name = "item_status") val itemStatus: String = "BOUGHT",
-    @ColumnInfo(name = "was_planned") val wasPlanned: Boolean = true
+    @ColumnInfo(name = "was_planned") val wasPlanned: Boolean = true,
+    @ColumnInfo(name = "tags") val tags: String = ""
 )
 
 @Entity(

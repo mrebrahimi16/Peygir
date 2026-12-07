@@ -325,7 +325,8 @@ class PurchaseSheetDialogFragment : BottomSheetDialogFragment() {
             note = note,
             tripId = selectedTripId,
             itemStatus = editingPurchase?.itemStatus ?: PurchaseItemStatus.BOUGHT.name,
-            wasPlanned = if (isDirectExpense) false else (editingPurchase?.wasPlanned ?: true)
+            wasPlanned = if (isDirectExpense) false else (editingPurchase?.wasPlanned ?: true),
+            tags = editingPurchase?.tags ?: ""
         )
 
         val db = (requireContext().applicationContext as PeygirApp).database

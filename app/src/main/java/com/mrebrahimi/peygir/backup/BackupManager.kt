@@ -250,6 +250,7 @@ object BackupManager {
                 if (p.tripId != null) put("tripId", p.tripId)
                 put("itemStatus", p.itemStatus)
                 put("wasPlanned", p.wasPlanned)
+                put("tags", p.tags)
             })
         }
         root.put("purchases", purchasesArr)
@@ -384,7 +385,8 @@ object BackupManager {
                     note = o.optString("note", ""),
                     tripId = if (o.has("tripId")) o.getLong("tripId") else null,
                     itemStatus = o.optString("itemStatus", "BOUGHT"),
-                    wasPlanned = o.optBoolean("wasPlanned", true)
+                    wasPlanned = o.optBoolean("wasPlanned", true),
+                    tags = o.optString("tags", "")
                 )
             )
         }

@@ -74,7 +74,8 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         val unit: String,
         val totalPriceRial: Long,
         val isBought: Boolean,
-        val wasPlanned: Boolean
+        val wasPlanned: Boolean,
+        val tags: String = ""
     )
 
     override fun onCreateView(
@@ -155,7 +156,8 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                             unit = p.unit,
                             totalPriceRial = p.totalPriceRial,
                             isBought = p.itemStatus == PurchaseItemStatus.BOUGHT.name,
-                            wasPlanned = p.wasPlanned
+                            wasPlanned = p.wasPlanned,
+                            tags = p.tags
                         )
                     )
                 }
@@ -317,6 +319,13 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         val isCompletingPlanned = editingTrip?.tripStatus == TripStatus.PLANNED.name
         val wasPlanned = existingEdit?.wasPlanned ?: !isCompletingPlanned
         val isBought = existingEdit?.isBought ?: (priceRial > 0L || !isCompletingPlanned)
+        val rawTags = binding.etItemTags.text?.toString().orEmpty()
+        val normalizedTags = rawTags
+            .split(' ', ',', '،', '\n')
+            .map { it.trim().trimStart('#') }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString(" ") { "#$it" }
 
         return DraftBasketItem(
             itemName = name,
@@ -328,7 +337,8 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
             unit = unit,
             totalPriceRial = priceRial,
             isBought = isBought,
-            wasPlanned = wasPlanned
+            wasPlanned = wasPlanned,
+            tags = normalizedTags
         )
     }
 
@@ -337,6 +347,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         binding.etQuantity.setText("1")
         binding.etUnit.setText(prefs.defaultUnit, false)
         binding.etPrice.setText("")
+        binding.etItemTags.setText("")
         binding.tilItemName.error = null
         binding.tilQuantity.error = null
         binding.tilPrice.error = null
@@ -349,6 +360,7 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         binding.etItemName.setText(item.itemName, false)
         binding.etQuantity.setText(item.quantity.toString().removeSuffix(".0"))
         binding.etUnit.setText(item.unit, false)
+        binding.etItemTags.setText(item.tags)
         if (item.totalPriceRial > 0L) {
             binding.etPrice.setText(
                 MoneyFormatter.toDisplayAmount(item.totalPriceRial, prefs.currencyDisplay).toString()
@@ -386,9 +398,10 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                 getString(R.string.price_unassigned)
             }
             val extraTag = if (!item.wasPlanned) " • ${getString(R.string.badge_extra_item)}" else ""
+            val tagsSuffix = if (item.tags.isNotBlank()) " • ${item.tags}" else ""
             val infoTv = TextView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                text = "${item.itemName} ($qtyStr ${item.unit})$extraTag\n${item.majorName} › ${item.subtagName} • $priceStr"
+                text = "${item.itemName} ($qtyStr ${item.unit})$extraTag\n${item.majorName} › ${item.subtagName} • $priceStr$tagsSuffix"
                 textSize = 13f
                 setOnClickListener { loadItemForEdit(idx) }
             }
@@ -437,8 +450,13 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         val channel = if (binding.rbOnline.isChecked) PurchaseChannel.ONLINE.name else PurchaseChannel.IN_PERSON.name
-        val tripTitle = binding.etTripTitle.text?.toString()?.trim().orEmpty()
-            .ifEmpty { getString(R.string.trip_default_title_fmt, selectedDate.formatNumeric()) }
+        val tripTitle = binding.etTripTitle.text?.toString()?.trim().orEmpty().ifEmpty {
+            if (draftItems.size == 1) {
+                draftItems.first().itemName
+            } else {
+                getString(R.string.trip_default_title_fmt, selectedDate.formatNumeric())
+            }
+        }
         val tripNote = binding.etTripNote.text?.toString()?.trim().orEmpty()
         val epoch = selectedDate.toEpochMillis(selectedTimeMinutes)
 
@@ -502,7 +520,8 @@ class ShoppingTripSheetDialogFragment : BottomSheetDialogFragment() {
                                 note = tripNote,
                                 tripId = tripId,
                                 itemStatus = itemStatus,
-                                wasPlanned = item.wasPlanned
+                                wasPlanned = item.wasPlanned,
+                                tags = item.tags
                             )
                         )
                     }

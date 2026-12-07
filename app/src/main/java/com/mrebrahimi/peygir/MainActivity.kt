@@ -19,7 +19,6 @@ import com.mrebrahimi.peygir.ui.DayLogSheetDialogFragment
 import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
 import com.mrebrahimi.peygir.ui.NotesFragment
-import com.mrebrahimi.peygir.ui.PurchaseSheetDialogFragment
 import com.mrebrahimi.peygir.ui.ReminderSheetDialogFragment
 import com.mrebrahimi.peygir.ui.RemindersFragment
 import com.mrebrahimi.peygir.ui.ReportsFragment
@@ -99,7 +98,6 @@ class MainActivity : AppCompatActivity() {
             val activeDate = if (cal != null && cal.isVisible) cal.getSelectedJalaliDate() else null
             val options = arrayOf(
                 getString(R.string.add_chooser_purchase),
-                getString(R.string.add_chooser_direct_expense),
                 getString(R.string.add_chooser_reminder),
                 getString(R.string.add_chooser_day_log)
             )
@@ -109,9 +107,7 @@ class MainActivity : AppCompatActivity() {
                     when (which) {
                         0 -> ShoppingTripSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_purchase")
-                        1 -> PurchaseSheetDialogFragment.newInstance(date = activeDate, directExpense = true)
-                            .show(supportFragmentManager, "add_direct_expense")
-                        2 -> ReminderSheetDialogFragment.newInstance(date = activeDate)
+                        1 -> ReminderSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_reminder")
                         else -> DayLogSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_day_log")

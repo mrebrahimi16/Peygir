@@ -270,4 +270,5 @@
     <string name="add_direct_expense_title">ثبت هزینه مستقیم</string>
     <string name="edit_direct_expense_title">ویرایش هزینه</string>
     <string name="hint_direct_expense_title">عنوان هزینه (مثلاً ویزیت دکتر، اسنپ)</string>
+    <string name="hint_item_tags">برچسب‌ها (اختیاری، مثلاً #اسنپفود #مهمانی)</string>
 </resources>
