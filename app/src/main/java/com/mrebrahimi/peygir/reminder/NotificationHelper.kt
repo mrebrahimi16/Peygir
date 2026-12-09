@@ -16,37 +16,47 @@ import androidx.core.content.ContextCompat
 import com.mrebrahimi.peygir.R
 
 object NotificationHelper {
-    const val CHANNEL_ID = "peygir_alarms_v2"
+    const val CHANNEL_ID = "peygir_alarms_v3"
+    const val CHANNEL_MISSED_ID = "peygir_missed_v1"
     const val EXTRA_REMINDER_ID = "extra_reminder_id"
     const val EXTRA_ALARM_TITLE = "extra_alarm_title"
     const val EXTRA_ALARM_BODY = "extra_alarm_body"
 
-    private val VIBRATION_PATTERN = longArrayOf(0L, 600L, 400L, 600L, 400L, 800L)
-
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.deleteNotificationChannel("peygir_alarms_v2")
 
-        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-        val audioAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = context.getString(R.string.notif_channel_desc)
-            enableVibration(true)
-            vibrationPattern = VIBRATION_PATTERN
-            setSound(alarmSound, audioAttrs)
-            setBypassDnd(true)
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.notif_channel_desc)
+                enableVibration(false)
+                setSound(null, null)
+                setBypassDnd(true)
+            }
+            manager.createNotificationChannel(channel)
         }
-        manager.createNotificationChannel(channel)
+
+        if (manager.getNotificationChannel(CHANNEL_MISSED_ID) == null) {
+            val notifSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val missedChannel = NotificationChannel(
+                CHANNEL_MISSED_ID,
+                context.getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.notif_channel_desc)
+                enableVibration(true)
+                setSound(notifSound, audioAttrs)
+            }
+            manager.createNotificationChannel(missedChannel)
+        }
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -86,17 +96,19 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val useSilentAlarmChannel = !isMissed && reminderId != -888L
+        val channelId = if (useSilentAlarmChannel) CHANNEL_ID else CHANNEL_MISSED_ID
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_nav_reminders)
             .setContentTitle(displayTitle)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVibrate(VIBRATION_PATTERN)
             .setAutoCancel(true)
             .setContentIntent(alarmPi)
 
-        if (!isMissed && reminderId != -888L) {
+        if (useSilentAlarmChannel) {
+            builder.setSilent(true)
             builder.setFullScreenIntent(alarmPi, true)
         }
 
