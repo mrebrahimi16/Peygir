@@ -137,50 +137,6 @@ data class DayLog(
 )
 
 @Entity(
-    tableName = "day_counters",
-    indices = [
-        Index(value = ["is_active"]),
-        Index(value = ["start_epoch_millis"])
-    ]
-)
-data class DayCounter(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val title: String,
-    val note: String = "",
-    @ColumnInfo(name = "start_epoch_millis") val startEpochMillis: Long,
-    @ColumnInfo(name = "start_jy") val startJy: Int,
-    @ColumnInfo(name = "start_jm") val startJm: Int,
-    @ColumnInfo(name = "start_jd") val startJd: Int,
-    @ColumnInfo(name = "is_active") val isActive: Boolean = true,
-    @ColumnInfo(name = "notify_daily") val notifyDaily: Boolean = true,
-    @ColumnInfo(name = "stopped_jy") val stoppedJy: Int? = null,
-    @ColumnInfo(name = "stopped_jm") val stoppedJm: Int? = null,
-    @ColumnInfo(name = "stopped_jd") val stoppedJd: Int? = null
-)
-
-@Entity(
-    tableName = "day_counter_logs",
-    indices = [
-        Index(value = ["counter_id"]),
-        Index(value = ["epoch_millis"])
-    ]
-)
-data class DayCounterLog(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "counter_id") val counterId: Long,
-    @ColumnInfo(name = "counter_title") val counterTitle: String,
-    @ColumnInfo(name = "event_type") val eventType: String,
-    @ColumnInfo(name = "streak_days") val streakDays: Int,
-    @ColumnInfo(name = "start_jy") val startJy: Int,
-    @ColumnInfo(name = "start_jm") val startJm: Int,
-    @ColumnInfo(name = "start_jd") val startJd: Int,
-    @ColumnInfo(name = "end_jy") val endJy: Int,
-    @ColumnInfo(name = "end_jm") val endJm: Int,
-    @ColumnInfo(name = "end_jd") val endJd: Int,
-    @ColumnInfo(name = "epoch_millis") val epochMillis: Long
-)
-
-@Entity(
     tableName = "notes",
     indices = [Index(value = ["updated_epoch_millis"])]
 )
