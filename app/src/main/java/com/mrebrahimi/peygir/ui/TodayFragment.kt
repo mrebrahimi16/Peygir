@@ -19,8 +19,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.core.DayCounterFormatter
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.DayCounter
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.Reminder
 import com.mrebrahimi.peygir.data.ReminderActionLog
@@ -71,6 +73,12 @@ class TodayFragment : Fragment() {
                 .addToBackStack("all_reminders")
                 .commit()
         }
+        binding.btnManageCounters.setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, DayCountersFragment())
+                .addToBackStack("day_counters")
+                .commit()
+        }
 
         val db = (requireContext().applicationContext as PeygirApp).database
         viewLifecycleOwner.lifecycleScope.launch {
@@ -78,11 +86,21 @@ class TodayFragment : Fragment() {
                 combine(
                     db.reminderDao().observeAll(),
                     db.dayLogDao().observeByJalaliMonth(today.year, today.month),
-                    db.reminderLogDao().observeAll()
-                ) { reminders, logs, actionLogs ->
-                    Triple(reminders, logs, actionLogs)
-                }.collect { (reminders, logs, actionLogs) ->
+                    db.reminderLogDao().observeAll(),
+                    db.dayCounterDao().observeAll()
+                ) { reminders, logs, actionLogs, counters ->
+                    listOf(reminders, logs, actionLogs, counters)
+                }.collect { tuple ->
+                    @Suppress("UNCHECKED_CAST")
+                    val reminders = tuple[0] as List<Reminder>
+                    @Suppress("UNCHECKED_CAST")
+                    val logs = tuple[1] as List<DayLog>
+                    @Suppress("UNCHECKED_CAST")
+                    val actionLogs = tuple[2] as List<ReminderActionLog>
+                    @Suppress("UNCHECKED_CAST")
+                    val counters = tuple[3] as List<DayCounter>
                     renderToday(reminders, logs, actionLogs)
+                    renderCounters(counters)
                 }
             }
         }
@@ -348,6 +366,58 @@ class TodayFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 db.reminderDao().update(reminder.copy(status = nextStatus))
+            }
+        }
+    }
+
+    private fun renderCounters(counters: List<DayCounter>) {
+        if (_binding == null) return
+        val active = counters.filter { it.isActive }
+        binding.cardTodayCounters.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
+        val container = binding.todayCountersContainer
+        container.removeAllViews()
+        if (active.isEmpty()) return
+
+        val ctx = requireContext()
+        active.forEachIndexed { idx, counter ->
+            val start = JalaliDate(counter.startJy, counter.startJm, counter.startJd)
+            val days = DayCounterFormatter.elapsedDays(start, today)
+            val elapsedText = DayCounterFormatter.formatElapsedPersian(days)
+
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(4, 14, 4, 14)
+                val outValue = TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                setBackgroundResource(outValue.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    DayCounterSheetDialogFragment.newInstance(counter.id)
+                        .show(parentFragmentManager, "edit_day_counter")
+                }
+            }
+            val titleTv = TextView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                text = counter.title
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+            }
+            val badgeTv = TextView(ctx).apply {
+                text = elapsedText
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge)
+                setTextColor(0xFF0EA5E9.toInt())
+            }
+            row.addView(titleTv)
+            row.addView(badgeTv)
+            container.addView(row)
+
+            if (idx < active.lastIndex) {
+                val divider = View(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                    setBackgroundColor(0x22888888)
+                }
+                container.addView(divider)
             }
         }
     }

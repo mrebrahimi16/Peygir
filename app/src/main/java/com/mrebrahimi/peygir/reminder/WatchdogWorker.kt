@@ -10,6 +10,7 @@ import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.adviser.AdviserStateStore
 import com.mrebrahimi.peygir.adviser.SmartAdviserEngine
+import com.mrebrahimi.peygir.core.DayCounterFormatter
 import com.mrebrahimi.peygir.core.JalaliDate
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -70,6 +71,23 @@ class WatchdogWorker(
                     body = suggestions.joinToString("، ") { it.itemName }
                 )
                 store.setLastWatchdogNotifyDay(todayKey)
+            }
+        }
+
+        // Silent daily DayCounter reminder (no sound, no reject/postpone)
+        val counterPrefs = applicationContext.getSharedPreferences("peygir_counter_prefs", Context.MODE_PRIVATE)
+        if (counterPrefs.getString("last_notify_day", null) != todayKey) {
+            val activeCounters = db.dayCounterDao().getAll().filter { it.isActive && it.notifyDaily }
+            if (activeCounters.isNotEmpty()) {
+                val lines = activeCounters.map { c ->
+                    val days = DayCounterFormatter.elapsedDays(
+                        JalaliDate(c.startJy, c.startJm, c.startJd),
+                        today
+                    )
+                    "${c.title}: ${DayCounterFormatter.formatElapsedPersian(days)}"
+                }
+                NotificationHelper.showDayCountersNotification(applicationContext, lines)
+                counterPrefs.edit().putString("last_notify_day", todayKey).apply()
             }
         }
 

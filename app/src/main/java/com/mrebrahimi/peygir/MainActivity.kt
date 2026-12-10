@@ -15,6 +15,8 @@ import com.mrebrahimi.peygir.core.AppPrefs
 import com.mrebrahimi.peygir.databinding.ActivityMainBinding
 import com.mrebrahimi.peygir.reminder.NotificationHelper
 import com.mrebrahimi.peygir.ui.CalendarFragment
+import com.mrebrahimi.peygir.ui.DayCounterSheetDialogFragment
+import com.mrebrahimi.peygir.ui.DayCountersFragment
 import com.mrebrahimi.peygir.ui.DayLogSheetDialogFragment
 import com.mrebrahimi.peygir.ui.LockDialogFragment
 import com.mrebrahimi.peygir.ui.MoreFragment
@@ -55,6 +57,12 @@ class MainActivity : AppCompatActivity() {
                 R.id.drawer_all_reminders -> {
                     supportFragmentManager.beginTransaction()
                         .replace(R.id.fragment_container, RemindersFragment())
+                        .addToBackStack(BACKSTACK_SETTINGS)
+                        .commit()
+                }
+                R.id.drawer_day_counters -> {
+                    supportFragmentManager.beginTransaction()
+                        .replace(R.id.fragment_container, DayCountersFragment())
                         .addToBackStack(BACKSTACK_SETTINGS)
                         .commit()
                 }
@@ -99,7 +107,8 @@ class MainActivity : AppCompatActivity() {
             val options = arrayOf(
                 getString(R.string.add_chooser_purchase),
                 getString(R.string.add_chooser_reminder),
-                getString(R.string.add_chooser_day_log)
+                getString(R.string.add_chooser_day_log),
+                getString(R.string.add_chooser_day_counter)
             )
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.add_chooser_title)
@@ -109,8 +118,10 @@ class MainActivity : AppCompatActivity() {
                             .show(supportFragmentManager, "add_purchase")
                         1 -> ReminderSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_reminder")
-                        else -> DayLogSheetDialogFragment.newInstance(date = activeDate)
+                        2 -> DayLogSheetDialogFragment.newInstance(date = activeDate)
                             .show(supportFragmentManager, "add_day_log")
+                        else -> DayCounterSheetDialogFragment.newInstance()
+                            .show(supportFragmentManager, "add_day_counter")
                     }
                 }
                 .show()

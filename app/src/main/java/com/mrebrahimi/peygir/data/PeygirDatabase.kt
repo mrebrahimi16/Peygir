@@ -21,9 +21,11 @@ import kotlinx.coroutines.launch
         DayLog::class,
         NoteEntry::class,
         ShoppingTrip::class,
-        ReminderActionLog::class
+        ReminderActionLog::class,
+        DayCounter::class,
+        DayCounterLog::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -35,6 +37,7 @@ abstract class PeygirDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun shoppingTripDao(): ShoppingTripDao
     abstract fun reminderLogDao(): ReminderLogDao
+    abstract fun dayCounterDao(): DayCounterDao
 
     fun checkpointWal() {
         openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
@@ -149,7 +152,54 @@ abstract class PeygirDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `day_counters` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `start_epoch_millis` INTEGER NOT NULL,
+                        `start_jy` INTEGER NOT NULL,
+                        `start_jm` INTEGER NOT NULL,
+                        `start_jd` INTEGER NOT NULL,
+                        `is_active` INTEGER NOT NULL,
+                        `notify_daily` INTEGER NOT NULL,
+                        `stopped_jy` INTEGER,
+                        `stopped_jm` INTEGER,
+                        `stopped_jd` INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_day_counters_is_active` ON `day_counters` (`is_active`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_day_counters_start_epoch_millis` ON `day_counters` (`start_epoch_millis`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `day_counter_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `counter_id` INTEGER NOT NULL,
+                        `counter_title` TEXT NOT NULL,
+                        `event_type` TEXT NOT NULL,
+                        `streak_days` INTEGER NOT NULL,
+                        `start_jy` INTEGER NOT NULL,
+                        `start_jm` INTEGER NOT NULL,
+                        `start_jd` INTEGER NOT NULL,
+                        `end_jy` INTEGER NOT NULL,
+                        `end_jm` INTEGER NOT NULL,
+                        `end_jd` INTEGER NOT NULL,
+                        `epoch_millis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_day_counter_logs_counter_id` ON `day_counter_logs` (`counter_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_day_counter_logs_epoch_millis` ON `day_counter_logs` (`epoch_millis`)")
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+        )
 
         @Volatile
         private var INSTANCE: PeygirDatabase? = null

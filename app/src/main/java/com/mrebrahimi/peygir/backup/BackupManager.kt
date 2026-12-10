@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.mrebrahimi.peygir.core.JalaliDate
+import com.mrebrahimi.peygir.data.DayCounter
+import com.mrebrahimi.peygir.data.DayCounterLog
 import com.mrebrahimi.peygir.data.DayLog
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.NoteEntry
@@ -32,7 +34,9 @@ data class BackupBundle(
     val dayLogs: List<DayLog> = emptyList(),
     val notes: List<NoteEntry> = emptyList(),
     val shoppingTrips: List<ShoppingTrip> = emptyList(),
-    val reminderLogs: List<ReminderActionLog> = emptyList()
+    val reminderLogs: List<ReminderActionLog> = emptyList(),
+    val dayCounters: List<DayCounter> = emptyList(),
+    val dayCounterLogs: List<DayCounterLog> = emptyList()
 )
 
 object BackupManager {
@@ -93,7 +97,9 @@ object BackupManager {
             dayLogs = db.dayLogDao().getAll(),
             notes = db.noteDao().getAll(),
             shoppingTrips = db.shoppingTripDao().getAll(),
-            reminderLogs = db.reminderLogDao().getAll()
+            reminderLogs = db.reminderLogDao().getAll(),
+            dayCounters = db.dayCounterDao().getAll(),
+            dayCounterLogs = db.dayCounterDao().getAllLogs()
         )
         val encrypted = BackupCrypto.encryptText(toJsonString(bundle), password)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -119,6 +125,8 @@ object BackupManager {
             bundle.notes.forEach { db.noteDao().insert(it) }
             bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
             bundle.reminderLogs.forEach { db.reminderLogDao().insert(it) }
+            bundle.dayCounters.forEach { db.dayCounterDao().insert(it) }
+            bundle.dayCounterLogs.forEach { db.dayCounterDao().insertLog(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -133,7 +141,9 @@ object BackupManager {
             dayLogs = db.dayLogDao().getAll(),
             notes = db.noteDao().getAll(),
             shoppingTrips = db.shoppingTripDao().getAll(),
-            reminderLogs = db.reminderLogDao().getAll()
+            reminderLogs = db.reminderLogDao().getAll(),
+            dayCounters = db.dayCounterDao().getAll(),
+            dayCounterLogs = db.dayCounterDao().getAllLogs()
         )
         val json = toJsonString(bundle)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -158,6 +168,8 @@ object BackupManager {
             bundle.notes.forEach { db.noteDao().insert(it) }
             bundle.shoppingTrips.forEach { db.shoppingTripDao().insert(it) }
             bundle.reminderLogs.forEach { db.reminderLogDao().insert(it) }
+            bundle.dayCounters.forEach { db.dayCounterDao().insert(it) }
+            bundle.dayCounterLogs.forEach { db.dayCounterDao().insertLog(it) }
         }
         AlarmScheduler.rescheduleAll(context)
     }
@@ -345,6 +357,44 @@ object BackupManager {
         }
         root.put("reminderLogs", reminderLogsArr)
 
+        val countersArr = JSONArray()
+        for (c in bundle.dayCounters) {
+            countersArr.put(JSONObject().apply {
+                put("id", c.id)
+                put("title", c.title)
+                put("note", c.note)
+                put("startEpochMillis", c.startEpochMillis)
+                put("startJy", c.startJy)
+                put("startJm", c.startJm)
+                put("startJd", c.startJd)
+                put("isActive", c.isActive)
+                put("notifyDaily", c.notifyDaily)
+                if (c.stoppedJy != null) put("stoppedJy", c.stoppedJy)
+                if (c.stoppedJm != null) put("stoppedJm", c.stoppedJm)
+                if (c.stoppedJd != null) put("stoppedJd", c.stoppedJd)
+            })
+        }
+        root.put("dayCounters", countersArr)
+
+        val counterLogsArr = JSONArray()
+        for (l in bundle.dayCounterLogs) {
+            counterLogsArr.put(JSONObject().apply {
+                put("id", l.id)
+                put("counterId", l.counterId)
+                put("counterTitle", l.counterTitle)
+                put("eventType", l.eventType)
+                put("streakDays", l.streakDays)
+                put("startJy", l.startJy)
+                put("startJm", l.startJm)
+                put("startJd", l.startJd)
+                put("endJy", l.endJy)
+                put("endJm", l.endJm)
+                put("endJd", l.endJd)
+                put("epochMillis", l.epochMillis)
+            })
+        }
+        root.put("dayCounterLogs", counterLogsArr)
+
         return root.toString(2)
     }
 
@@ -509,6 +559,54 @@ object BackupManager {
             }
         }
 
-        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes, trips, reminderLogs)
+        val dayCounters = mutableListOf<DayCounter>()
+        val countersArr = root.optJSONArray("dayCounters")
+        if (countersArr != null) {
+            for (i in 0 until countersArr.length()) {
+                val o = countersArr.getJSONObject(i)
+                dayCounters.add(
+                    DayCounter(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        note = o.optString("note", ""),
+                        startEpochMillis = o.getLong("startEpochMillis"),
+                        startJy = o.getInt("startJy"),
+                        startJm = o.getInt("startJm"),
+                        startJd = o.getInt("startJd"),
+                        isActive = o.optBoolean("isActive", true),
+                        notifyDaily = o.optBoolean("notifyDaily", true),
+                        stoppedJy = if (o.has("stoppedJy")) o.getInt("stoppedJy") else null,
+                        stoppedJm = if (o.has("stoppedJm")) o.getInt("stoppedJm") else null,
+                        stoppedJd = if (o.has("stoppedJd")) o.getInt("stoppedJd") else null
+                    )
+                )
+            }
+        }
+
+        val dayCounterLogs = mutableListOf<DayCounterLog>()
+        val counterLogsArr = root.optJSONArray("dayCounterLogs")
+        if (counterLogsArr != null) {
+            for (i in 0 until counterLogsArr.length()) {
+                val o = counterLogsArr.getJSONObject(i)
+                dayCounterLogs.add(
+                    DayCounterLog(
+                        id = o.getLong("id"),
+                        counterId = o.getLong("counterId"),
+                        counterTitle = o.getString("counterTitle"),
+                        eventType = o.optString("eventType", "RESET"),
+                        streakDays = o.getInt("streakDays"),
+                        startJy = o.getInt("startJy"),
+                        startJm = o.getInt("startJm"),
+                        startJd = o.getInt("startJd"),
+                        endJy = o.getInt("endJy"),
+                        endJm = o.getInt("endJm"),
+                        endJd = o.getInt("endJd"),
+                        epochMillis = o.getLong("epochMillis")
+                    )
+                )
+            }
+        }
+
+        return BackupBundle(majors, subs, purchases, reminders, dayLogs, notes, trips, reminderLogs, dayCounters, dayCounterLogs)
     }
 }

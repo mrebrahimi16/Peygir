@@ -18,6 +18,7 @@ import com.mrebrahimi.peygir.R
 object NotificationHelper {
     const val CHANNEL_ID = "peygir_alarms_v3"
     const val CHANNEL_MISSED_ID = "peygir_missed_v1"
+    const val CHANNEL_COUNTERS_ID = "peygir_day_counters_v1"
     const val EXTRA_REMINDER_ID = "extra_reminder_id"
     const val EXTRA_ALARM_TITLE = "extra_alarm_title"
     const val EXTRA_ALARM_BODY = "extra_alarm_body"
@@ -56,6 +57,19 @@ object NotificationHelper {
                 setSound(notifSound, audioAttrs)
             }
             manager.createNotificationChannel(missedChannel)
+        }
+
+        if (manager.getNotificationChannel(CHANNEL_COUNTERS_ID) == null) {
+            val countersChannel = NotificationChannel(
+                CHANNEL_COUNTERS_ID,
+                context.getString(R.string.counter_notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.counter_notif_channel_desc)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(countersChannel)
         }
     }
 
@@ -131,6 +145,37 @@ object NotificationHelper {
         }
 
         NotificationManagerCompat.from(context).notify(reminderId.toInt(), builder.build())
+    }
+
+    fun showDayCountersNotification(context: Context, lines: List<String>) {
+        if (lines.isEmpty()) return
+        ensureChannel(context)
+        if (!hasNotificationPermission(context)) return
+
+        val openIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        } ?: return
+        val openPi = PendingIntent.getActivity(
+            context,
+            9901,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val inbox = NotificationCompat.InboxStyle()
+        lines.forEach { inbox.addLine(it) }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_COUNTERS_ID)
+            .setSmallIcon(R.drawable.ic_nav_reminders)
+            .setContentTitle(context.getString(R.string.counter_notif_title))
+            .setContentText(lines.first())
+            .setStyle(inbox)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setContentIntent(openPi)
+
+        NotificationManagerCompat.from(context).notify(-9901, builder.build())
     }
 
     private fun actionPendingIntent(

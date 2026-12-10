@@ -9,6 +9,9 @@
         android:icon="@drawable/ic_bell_outline"
         android:title="@string/drawer_all_reminders" />
     <item
+        android:id="@+id/drawer_day_counters"
+        android:title="@string/drawer_day_counters" />
+    <item
         android:id="@+id/drawer_manage_tags"
         android:title="@string/drawer_manage_tags" />
 </menu>

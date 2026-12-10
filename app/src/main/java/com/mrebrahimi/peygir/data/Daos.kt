@@ -230,3 +230,36 @@ interface ReminderLogDao {
     @Query("SELECT * FROM reminder_logs ORDER BY epoch_millis DESC, id DESC")
     suspend fun getAll(): List<ReminderActionLog>
 }
+
+@Dao
+interface DayCounterDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(counter: DayCounter): Long
+
+    @Update
+    suspend fun update(counter: DayCounter)
+
+    @Delete
+    suspend fun delete(counter: DayCounter)
+
+    @Query("SELECT * FROM day_counters WHERE id = :id")
+    suspend fun getById(id: Long): DayCounter?
+
+    @Query("SELECT * FROM day_counters ORDER BY is_active DESC, start_epoch_millis DESC, id DESC")
+    fun observeAll(): Flow<List<DayCounter>>
+
+    @Query("SELECT * FROM day_counters ORDER BY is_active DESC, start_epoch_millis DESC, id DESC")
+    suspend fun getAll(): List<DayCounter>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLog(log: DayCounterLog): Long
+
+    @Query("SELECT * FROM day_counter_logs ORDER BY epoch_millis DESC, id DESC")
+    fun observeAllLogs(): Flow<List<DayCounterLog>>
+
+    @Query("SELECT * FROM day_counter_logs ORDER BY epoch_millis DESC, id DESC")
+    suspend fun getAllLogs(): List<DayCounterLog>
+
+    @Query("DELETE FROM day_counter_logs WHERE counter_id = :counterId")
+    suspend fun deleteLogsForCounter(counterId: Long)
+}

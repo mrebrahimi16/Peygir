@@ -20,9 +20,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.core.AppPrefs
+import com.mrebrahimi.peygir.core.DayCounterFormatter
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.MoneyFormatter
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.DayCounter
+import com.mrebrahimi.peygir.data.DayCounterLog
 import com.mrebrahimi.peygir.data.MajorTag
 import com.mrebrahimi.peygir.data.PurchaseChannel
 import com.mrebrahimi.peygir.data.PurchaseItemStatus
@@ -60,11 +63,13 @@ class ReportsFragment : Fragment() {
     private var selectedSubtagId: Long? = null
     private var selectedChannel: String? = null
 
-    private enum class ListMode { ITEMS, TRIPS, TASKS }
+    private enum class ListMode { ITEMS, TRIPS, TASKS, COUNTERS }
 
     private var allItems: List<PurchaseWithTags> = emptyList()
     private var allTrips: List<ShoppingTrip> = emptyList()
     private var allReminderLogs: List<ReminderActionLog> = emptyList()
+    private var allCounters: List<DayCounter> = emptyList()
+    private var allCounterLogs: List<DayCounterLog> = emptyList()
     private var listMode: ListMode = ListMode.ITEMS
     private var majorTags: List<MajorTag> = emptyList()
     private var subtags: List<Subtag> = emptyList()
@@ -73,6 +78,7 @@ class ReportsFragment : Fragment() {
     private lateinit var adapter: PurchaseAdapter
     private lateinit var tripAdapter: TripAdapter
     private lateinit var taskLogAdapter: TaskLogSummaryAdapter
+    private lateinit var counterLogAdapter: CounterLogSummaryAdapter
     private lateinit var prefs: AppPrefs
 
     override fun onCreateView(
@@ -127,16 +133,39 @@ class ReportsFragment : Fragment() {
                 .show()
         }
 
+        counterLogAdapter = CounterLogSummaryAdapter { row ->
+            val details = row.logs.joinToString("\n") { log ->
+                val startStr = JalaliDate(log.startJy, log.startJm, log.startJd).formatNumeric()
+                val endStr = JalaliDate(log.endJy, log.endJm, log.endJd).formatNumeric()
+                val durStr = DayCounterFormatter.formatDurationPersian(log.streakDays)
+                val evLabel = if (log.eventType == "RESET") {
+                    getString(R.string.counter_event_reset)
+                } else {
+                    getString(R.string.counter_event_finished)
+                }
+                "$endStr • $evLabel — $durStr ($startStr → $endStr)"
+            }.ifBlank {
+                DayCounterFormatter.formatElapsedPersian(row.currentDays)
+            }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(row.title)
+                .setMessage(details)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+        }
+
         binding.chipGroupListMode.setOnCheckedStateChangeListener { _, checkedIds ->
             listMode = when (checkedIds.firstOrNull()) {
                 R.id.chip_mode_trips -> ListMode.TRIPS
                 R.id.chip_mode_tasks -> ListMode.TASKS
+                R.id.chip_mode_counters -> ListMode.COUNTERS
                 else -> ListMode.ITEMS
             }
             binding.rvPurchases.adapter = when (listMode) {
                 ListMode.ITEMS -> adapter
                 ListMode.TRIPS -> tripAdapter
                 ListMode.TASKS -> taskLogAdapter
+                ListMode.COUNTERS -> counterLogAdapter
             }
             renderListOnly()
         }
@@ -217,9 +246,11 @@ class ReportsFragment : Fragment() {
                     db.tagDao().observeMajorTags(),
                     db.tagDao().observeAllSubtags(),
                     db.shoppingTripDao().observeAll(),
-                    db.reminderLogDao().observeAll()
-                ) { items, majors, subs, trips, rLogs ->
-                    listOf(items, majors, subs, trips, rLogs)
+                    db.reminderLogDao().observeAll(),
+                    db.dayCounterDao().observeAll(),
+                    db.dayCounterDao().observeAllLogs()
+                ) { tuple ->
+                    tuple
                 }.collect { tuple ->
                     @Suppress("UNCHECKED_CAST")
                     allItems = tuple[0] as List<PurchaseWithTags>
@@ -231,6 +262,10 @@ class ReportsFragment : Fragment() {
                     allTrips = tuple[3] as List<ShoppingTrip>
                     @Suppress("UNCHECKED_CAST")
                     allReminderLogs = tuple[4] as List<ReminderActionLog>
+                    @Suppress("UNCHECKED_CAST")
+                    allCounters = tuple[5] as List<DayCounter>
+                    @Suppress("UNCHECKED_CAST")
+                    allCounterLogs = tuple[6] as List<DayCounterLog>
                     renderAll()
                 }
             }
@@ -342,7 +377,59 @@ class ReportsFragment : Fragment() {
     }
 
     private fun renderListOnly() {
-        binding.tvTasksSummary.visibility = if (listMode == ListMode.TASKS) View.VISIBLE else View.GONE
+        binding.tvTasksSummary.visibility =
+            if (listMode == ListMode.TASKS || listMode == ListMode.COUNTERS) View.VISIBLE else View.GONE
+
+        if (listMode == ListMode.COUNTERS) {
+            val logsInRange = allCounterLogs.filter { log ->
+                val d = JalaliDate(log.endJy, log.endJm, log.endJd)
+                val inDate = d >= fromDate && d <= toDate
+                val matchesQuery = currentQuery.isEmpty() ||
+                    PersianText.normalizeItemKey(log.counterTitle).contains(currentQuery)
+                inDate && matchesQuery
+            }
+            val resetLogs = logsInRange.filter { it.eventType == "RESET" }
+            val allStreaks = logsInRange.map { it.streakDays } + allCounters.filter { it.isActive }.map {
+                DayCounterFormatter.elapsedDays(JalaliDate(it.startJy, it.startJm, it.startJd), today)
+            }
+            val bestStreak = allStreaks.maxOrNull() ?: 0
+            val avgStreak = if (resetLogs.isEmpty()) 0 else resetLogs.sumOf { it.streakDays } / resetLogs.size
+            binding.tvTasksSummary.text = getString(
+                R.string.counters_report_summary_fmt,
+                PersianText.toPersianDigits(resetLogs.size.toString()),
+                DayCounterFormatter.formatDurationPersian(bestStreak),
+                DayCounterFormatter.formatDurationPersian(avgStreak)
+            )
+
+            val logsByCounter = logsInRange.groupBy { it.counterId }
+            val rows = allCounters.filter { c ->
+                currentQuery.isEmpty() || PersianText.normalizeItemKey(c.title).contains(currentQuery)
+            }.map { c ->
+                val cLogs = logsByCounter[c.id].orEmpty().sortedByDescending { it.epochMillis }
+                val start = JalaliDate(c.startJy, c.startJm, c.startJd)
+                val endRef = if (!c.isActive && c.stoppedJy != null && c.stoppedJm != null && c.stoppedJd != null) {
+                    JalaliDate(c.stoppedJy, c.stoppedJm, c.stoppedJd)
+                } else {
+                    today
+                }
+                val currentDays = DayCounterFormatter.elapsedDays(start, endRef)
+                val resets = cLogs.count { it.eventType == "RESET" }
+                val best = (cLogs.map { it.streakDays } + currentDays).maxOrNull() ?: currentDays
+                CounterLogRow(
+                    counterId = c.id,
+                    title = c.title,
+                    isActive = c.isActive,
+                    currentDays = currentDays,
+                    resetCount = resets,
+                    bestDays = best,
+                    startDate = start,
+                    logs = cLogs
+                )
+            }
+            counterLogAdapter.submitList(rows)
+            binding.tvEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+            return
+        }
 
         if (listMode == ListMode.TASKS) {
             val inRangeLogs = allReminderLogs.filter { log ->
@@ -637,6 +724,59 @@ private class TaskLogSummaryAdapter(
                 a.reminderId == b.reminderId && a.title == b.title
 
             override fun areContentsTheSame(a: TaskLogRow, b: TaskLogRow): Boolean = a == b
+        }
+    }
+}
+
+private data class CounterLogRow(
+    val counterId: Long,
+    val title: String,
+    val isActive: Boolean,
+    val currentDays: Int,
+    val resetCount: Int,
+    val bestDays: Int,
+    val startDate: JalaliDate,
+    val logs: List<DayCounterLog>
+)
+
+private class CounterLogSummaryAdapter(
+    private val onClick: (CounterLogRow) -> Unit
+) : ListAdapter<CounterLogRow, CounterLogSummaryAdapter.VH>(DIFF) {
+
+    class VH(val binding: ItemPurchaseBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val binding = ItemPurchaseBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return VH(binding)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val row = getItem(position)
+        val ctx = holder.itemView.context
+        holder.binding.tvItemName.text = if (row.isActive) {
+            row.title
+        } else {
+            "${row.title} (${ctx.getString(R.string.day_counter_stopped_badge)})"
+        }
+        holder.binding.tvPrice.text = DayCounterFormatter.formatElapsedPersian(row.currentDays)
+        holder.binding.tvTags.text = ctx.getString(
+            R.string.counter_log_row_fmt,
+            PersianText.toPersianDigits(row.resetCount.toString()),
+            DayCounterFormatter.formatDurationPersian(row.bestDays)
+        )
+        holder.binding.tvQtyDate.text = ctx.getString(
+            R.string.day_counter_start_date_fmt,
+            row.startDate.formatNumeric()
+        )
+        holder.itemView.setOnClickListener { onClick(row) }
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<CounterLogRow>() {
+            override fun areItemsTheSame(a: CounterLogRow, b: CounterLogRow): Boolean =
+                a.counterId == b.counterId
+
+            override fun areContentsTheSame(a: CounterLogRow, b: CounterLogRow): Boolean = a == b
         }
     }
 }
