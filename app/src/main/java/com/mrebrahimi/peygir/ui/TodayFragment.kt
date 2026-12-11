@@ -381,8 +381,11 @@ class TodayFragment : Fragment() {
         val ctx = requireContext()
         active.forEachIndexed { idx, counter ->
             val start = JalaliDate(counter.startJy, counter.startJm, counter.startJd)
-            val days = DayCounterFormatter.elapsedDays(start, today)
-            val elapsedText = DayCounterFormatter.formatElapsedPersian(days)
+            val elapsedText = DayCounterFormatter.formatElapsedWithTimePersian(
+                counter.startEpochMillis,
+                start,
+                today
+            )
 
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL

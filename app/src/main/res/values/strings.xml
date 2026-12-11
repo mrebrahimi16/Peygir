@@ -282,6 +282,7 @@
     <string name="edit_day_counter_title">ویرایش روزشمار</string>
     <string name="hint_day_counter_title">عنوان تعهد یا عادت (مثلاً ترک قند)</string>
     <string name="day_counter_start_date_fmt">تاریخ شروع: %1$s</string>
+    <string name="day_counter_start_time_fmt">ساعت شروع: %1$s</string>
     <string name="day_counter_notify_daily">نمایش یادآور بی‌صدا روی صفحه در هر روز</string>
     <string name="day_counter_reset">شروع مجدد (ریست)</string>
     <string name="day_counter_stop">پایان دادن</string>

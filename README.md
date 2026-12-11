@@ -36,7 +36,7 @@
 
 ### Jalali Calendar, Today, Day Counters & Smart Reminders
 - **Today Dashboard (`امروز`)**: Daily routine progress bar, time-sorted reminders and day logs, active **Day Counters**, and persistent **red status indicators** with reasons whenever a task is postponed or skipped (until the day ends).
-- **Day Counters (`روزشمار تعهدها`)**: Track promises/habits from a start date (`۱ روز گذشت`, `۱ هفته و ۲ روز گذشت`), with optional **silent daily notifications** (no alarm sound), **Reset** (logs the streak before restarting), **Stop/Resume**, and **Delete**.
+- **Day Counters (`روزشمار تعهدها`)**: Track promises/habits from a start date & time (showing hours/minutes on day 0, then `۱ روز گذشت`, `۱ هفته و ۲ روز گذشت`), with optional **silent daily notifications** (no alarm sound), **Reset** (logs the streak before restarting), **Stop/Resume**, and **Delete**.
 - **Native Jalali (Shamsi) Calendar (`تقویم`)**: Monthly grid with Iranian holidays, color-coded dots (purchases, shopping reminders, events/day logs, and postponed/skipped history), and tap-to-edit day details.
 - **Exact Local Alarms & Full-Screen Alerts**: `AlarmManager` + `WorkManager` watchdog + `BOOT_COMPLETED` rescheduling, advance notices (same day, 1d, 3d, 1w), repeating rules, and snooze/skip **with reason logging**.
 - **Day Logs (`وقایع گذشته`) & Private Notes (`یادداشت‌ها`)**: Record past events with time/notes and keep private offline notes.

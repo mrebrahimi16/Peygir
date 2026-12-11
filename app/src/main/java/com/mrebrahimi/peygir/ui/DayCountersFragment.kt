@@ -90,20 +90,28 @@ private class DayCounterAdapter(
             JalaliDate.today()
         }
         val days = DayCounterFormatter.elapsedDays(start, endRef)
+        val startTimeStr = DayCounterFormatter.formatTimePersian(
+            DayCounterFormatter.extractTimeMinutes(c.startEpochMillis)
+        )
+        val startDateTime = "${start.formatNumeric()} - $startTimeStr"
 
         holder.binding.tvItemName.text = if (c.isActive) {
             c.title
         } else {
             "${c.title} (${ctx.getString(R.string.day_counter_stopped_badge)})"
         }
-        holder.binding.tvPrice.text = DayCounterFormatter.formatElapsedPersian(days)
+        holder.binding.tvPrice.text = if (c.isActive) {
+            DayCounterFormatter.formatElapsedWithTimePersian(c.startEpochMillis, start, endRef)
+        } else {
+            DayCounterFormatter.formatElapsedPersian(days)
+        }
         holder.binding.tvTags.text = c.note.ifBlank {
-            ctx.getString(R.string.day_counter_start_date_fmt, start.formatNumeric())
+            ctx.getString(R.string.day_counter_start_date_fmt, startDateTime)
         }
         holder.binding.tvQtyDate.text = if (c.isActive) {
-            ctx.getString(R.string.day_counter_start_date_fmt, start.formatNumeric())
+            ctx.getString(R.string.day_counter_start_date_fmt, startDateTime)
         } else {
-            "${start.formatNumeric()} → ${endRef.formatNumeric()}"
+            "$startDateTime → ${endRef.formatNumeric()}"
         }
         holder.itemView.setOnClickListener { onClick(c) }
     }

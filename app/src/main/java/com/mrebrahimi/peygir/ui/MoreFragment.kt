@@ -116,13 +116,6 @@ class MoreFragment : Fragment() {
 
         val prefs = AppPrefs(requireContext())
 
-        binding.btnManageTags.setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragment_container, TagManagerFragment())
-                .addToBackStack(null)
-                .commit()
-        }
-
         // Currency & Default Unit
         if (prefs.currencyDisplay == CurrencyDisplay.RIAL) {
             binding.rbRial.isChecked = true

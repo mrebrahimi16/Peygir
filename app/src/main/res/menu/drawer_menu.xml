@@ -10,8 +10,10 @@
         android:title="@string/drawer_all_reminders" />
     <item
         android:id="@+id/drawer_day_counters"
+        android:icon="@drawable/ic_day_counter"
         android:title="@string/drawer_day_counters" />
     <item
         android:id="@+id/drawer_manage_tags"
+        android:icon="@drawable/ic_label"
         android:title="@string/drawer_manage_tags" />
 </menu>

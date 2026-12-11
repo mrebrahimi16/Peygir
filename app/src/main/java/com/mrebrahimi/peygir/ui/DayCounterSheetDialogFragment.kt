@@ -1,5 +1,6 @@
 package com.mrebrahimi.peygir.ui
 
+import android.app.TimePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -26,6 +27,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var editingCounter: DayCounter? = null
     private var selectedStartDate: JalaliDate = JalaliDate.today()
+    private var selectedTimeMinutes: Int = DayCounterFormatter.currentTimeMinutes()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -55,14 +57,19 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.etNote.setText(existing.note)
                 binding.cbNotifyDaily.isChecked = existing.notifyDaily
                 selectedStartDate = JalaliDate(existing.startJy, existing.startJm, existing.startJd)
+                selectedTimeMinutes = DayCounterFormatter.extractTimeMinutes(existing.startEpochMillis)
 
                 val endRef = if (!existing.isActive && existing.stoppedJy != null && existing.stoppedJm != null && existing.stoppedJd != null) {
                     JalaliDate(existing.stoppedJy, existing.stoppedJm, existing.stoppedJd)
                 } else {
                     JalaliDate.today()
                 }
-                val days = DayCounterFormatter.elapsedDays(selectedStartDate, endRef)
-                binding.tvElapsedBadge.text = DayCounterFormatter.formatElapsedPersian(days)
+                binding.tvElapsedBadge.text = if (existing.isActive) {
+                    DayCounterFormatter.formatElapsedWithTimePersian(existing.startEpochMillis, selectedStartDate, endRef)
+                } else {
+                    val days = DayCounterFormatter.elapsedDays(selectedStartDate, endRef)
+                    DayCounterFormatter.formatElapsedPersian(days)
+                }
                 binding.tvElapsedBadge.visibility = View.VISIBLE
                 binding.rowCounterActions.visibility = View.VISIBLE
                 binding.btnDelete.visibility = View.VISIBLE
@@ -81,6 +88,15 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
+        binding.btnPickStartTime.setOnClickListener {
+            val h = selectedTimeMinutes / 60
+            val m = selectedTimeMinutes % 60
+            TimePickerDialog(requireContext(), { _, hourOfDay, minute ->
+                selectedTimeMinutes = hourOfDay * 60 + minute
+                updateDateButton()
+            }, h, m, true).show()
+        }
+
         binding.btnResetCounter.setOnClickListener { confirmReset() }
         binding.btnStopCounter.setOnClickListener { toggleActive() }
         binding.btnDelete.setOnClickListener { confirmDelete() }
@@ -91,6 +107,10 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
         binding.btnPickStartDate.text = getString(
             R.string.day_counter_start_date_fmt,
             selectedStartDate.formatLong()
+        )
+        binding.btnPickStartTime.text = getString(
+            R.string.day_counter_start_time_fmt,
+            DayCounterFormatter.formatTimePersian(selectedTimeMinutes)
         )
     }
 
@@ -104,7 +124,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
 
         val note = binding.etNote.text?.toString()?.trim().orEmpty()
         val notifyDaily = binding.cbNotifyDaily.isChecked
-        val startEpoch = selectedStartDate.toEpochMillis(0)
+        val startEpoch = selectedStartDate.toEpochMillis(selectedTimeMinutes)
         val existing = editingCounter
 
         val counter = DayCounter(
@@ -168,7 +188,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                             )
                             db.dayCounterDao().update(
                                 target.copy(
-                                    startEpochMillis = today.toEpochMillis(0),
+                                    startEpochMillis = today.toEpochMillis(DayCounterFormatter.currentTimeMinutes()),
                                     startJy = today.year,
                                     startJm = today.month,
                                     startJd = today.day,
