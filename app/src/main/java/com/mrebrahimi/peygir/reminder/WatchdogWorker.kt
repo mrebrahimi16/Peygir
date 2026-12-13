@@ -91,6 +91,8 @@ class WatchdogWorker(
             }
         }
 
+        com.mrebrahimi.peygir.widget.DayCounterWidgetProvider.updateAll(applicationContext)
+
         return Result.success()
     }
 

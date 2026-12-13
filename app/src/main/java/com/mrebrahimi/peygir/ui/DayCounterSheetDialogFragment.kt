@@ -151,6 +151,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                     db.dayCounterDao().update(counter)
                 }
             }
+            com.mrebrahimi.peygir.widget.DayCounterWidgetProvider.updateAll(requireContext())
             dismiss()
         }
     }
@@ -200,6 +201,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                             )
                         }
                     }
+                    com.mrebrahimi.peygir.widget.DayCounterWidgetProvider.updateAll(requireContext())
                     dismiss()
                 }
             }
@@ -254,6 +256,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                     )
                 }
             }
+            com.mrebrahimi.peygir.widget.DayCounterWidgetProvider.updateAll(requireContext())
             dismiss()
         }
     }
@@ -272,6 +275,7 @@ class DayCounterSheetDialogFragment : BottomSheetDialogFragment() {
                             db.dayCounterDao().delete(target)
                         }
                     }
+                    com.mrebrahimi.peygir.widget.DayCounterWidgetProvider.updateAll(requireContext())
                     dismiss()
                 }
             }

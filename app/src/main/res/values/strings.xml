@@ -300,4 +300,19 @@
     <string name="counter_notif_channel_name">یادآور روزشمارها (بی‌صدا)</string>
     <string name="counter_notif_channel_desc">نمایش وضعیت روزانه روزشمارها بدون صدا</string>
     <string name="counter_notif_title">روزشمار تعهدها</string>
+    <string name="widget_day_counter_label">روزشمار تعهد</string>
+    <string name="widget_day_counter_description">نمایش مدت سپری‌شده یک تعهد روی صفحه اصلی با امکان مخفی‌سازی یا خلاصه‌سازی نام</string>
+    <string name="widget_refresh_cd">به‌روزرسانی روزشمار</string>
+    <string name="widget_not_configured">برای تنظیم تعهد ضربه بزنید</string>
+    <string name="widget_counter_deleted">تعهد حذف شده است</string>
+    <string name="widget_config_title">تنظیم ویجت روزشمار</string>
+    <string name="widget_config_select_counter">انتخاب تعهد / روزشمار</string>
+    <string name="widget_config_privacy_title">نمایش نام تعهد روی صفحه</string>
+    <string name="widget_config_privacy_full">نمایش کامل نام</string>
+    <string name="widget_config_privacy_prefix">نمایش ۳ حرف اول (مثلاً تَر…)</string>
+    <string name="widget_config_privacy_hidden">مخفی کردن کامل نام</string>
+    <string name="widget_config_save">افزودن ویجت</string>
+    <string name="widget_config_empty">هنوز هیچ روزشماری ثبت نشده است. ابتدا یک تعهد در برنامه بسازید.</string>
+    <string name="widget_config_open_app">باز کردن روزشمارها</string>
+    <string name="widget_elapsed_stopped_fmt">%1$s (پایان‌یافته)</string>
 </resources>

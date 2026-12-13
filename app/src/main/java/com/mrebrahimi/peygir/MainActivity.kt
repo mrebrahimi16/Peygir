@@ -28,6 +28,7 @@ import com.mrebrahimi.peygir.ui.ShopFragment
 import com.mrebrahimi.peygir.ui.ShoppingTripSheetDialogFragment
 import com.mrebrahimi.peygir.ui.TagManagerFragment
 import com.mrebrahimi.peygir.ui.TodayFragment
+import com.mrebrahimi.peygir.widget.DayCounterWidgetProvider
 
 class MainActivity : AppCompatActivity() {
 
@@ -179,6 +180,16 @@ class MainActivity : AppCompatActivity() {
         if (reminderId > 0L) {
             ReminderSheetDialogFragment.newInstance(reminderId)
                 .show(supportFragmentManager, "open_reminder")
+        }
+        if (intent?.getBooleanExtra(DayCounterWidgetProvider.EXTRA_OPEN_DAY_COUNTERS, false) == true) {
+            supportFragmentManager.popBackStack(
+                BACKSTACK_SETTINGS,
+                androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE
+            )
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, DayCountersFragment())
+                .addToBackStack(BACKSTACK_SETTINGS)
+                .commit()
         }
     }
 
