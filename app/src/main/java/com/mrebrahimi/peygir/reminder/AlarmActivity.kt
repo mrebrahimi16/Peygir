@@ -118,6 +118,13 @@ class AlarmActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && AlarmRinger.isCallOrRingtoneActive(this)) {
+            AlarmRinger.stop()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         AlarmRinger.stop()

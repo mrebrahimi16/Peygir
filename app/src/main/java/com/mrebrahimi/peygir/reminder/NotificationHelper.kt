@@ -123,7 +123,9 @@ object NotificationHelper {
 
         if (useSilentAlarmChannel) {
             builder.setSilent(true)
-            builder.setFullScreenIntent(alarmPi, true)
+            if (!AlarmRinger.isCallOrRingtoneActive(context)) {
+                builder.setFullScreenIntent(alarmPi, true)
+            }
         }
 
         if (reminderId > 0L) {
