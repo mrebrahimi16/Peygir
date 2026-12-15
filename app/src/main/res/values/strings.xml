@@ -321,4 +321,7 @@
     <string name="reminder_alarm_privacy_hidden">مخفی</string>
     <string name="reminder_alarm_generic_title">یادآور</string>
     <string name="reminder_alarm_generic_body">زمان یادآوری فرا رسیده است</string>
+    <string name="alarm_reveal_cd">نمایش یا مخفی‌سازی متن یادآور</string>
+    <string name="alarm_reveal_password_title">ورود رمز عبور برای نمایش متن</string>
+    <string name="alarm_reveal_unlock">نمایش</string>
 </resources>

@@ -5,13 +5,23 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.text.InputType
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.mrebrahimi.peygir.PeygirApp
+import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.core.AppPrefs
+import com.mrebrahimi.peygir.core.PasswordHasher
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.AlarmNameVisibility
 import com.mrebrahimi.peygir.data.ReminderActionType
 import com.mrebrahimi.peygir.data.ReminderStatus
 import com.mrebrahimi.peygir.data.RepeatUnit
@@ -27,6 +37,11 @@ class AlarmActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAlarmBinding
     private var reminderId: Long = -1L
     private var wakeLock: PowerManager.WakeLock? = null
+    private var maskedTitle: String = ""
+    private var maskedBody: String = ""
+    private var fullTitle: String? = null
+    private var fullBody: String? = null
+    private var isRevealed: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -51,6 +66,7 @@ class AlarmActivity : AppCompatActivity() {
 
         AlarmRinger.start(this)
 
+        binding.btnAlarmReveal.setOnClickListener { handleRevealToggle() }
         binding.btnAlarmClose.setOnClickListener { handleClose() }
         binding.btnAlarmSnooze10m.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 10 * 60_000L) }
         binding.btnAlarmSnooze1h.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 60 * 60_000L) }
@@ -66,19 +82,103 @@ class AlarmActivity : AppCompatActivity() {
 
     private fun bindAlarmIntent(sourceIntent: Intent) {
         reminderId = sourceIntent.getLongExtra(NotificationHelper.EXTRA_REMINDER_ID, -1L)
-        val title = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_TITLE).orEmpty()
-        val body = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_BODY).orEmpty()
+        maskedTitle = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_TITLE).orEmpty()
+        maskedBody = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_BODY).orEmpty()
+        fullTitle = null
+        fullBody = null
+        isRevealed = false
 
         val now = LocalTime.now()
         val timeRaw = "%02d:%02d".format(now.hour, now.minute)
         binding.tvAlarmTime.text = PersianText.toPersianDigits(timeRaw)
-        binding.tvAlarmTitle.text = title
-        binding.tvAlarmBody.text = body
+        binding.tvAlarmTitle.text = maskedTitle
+        binding.tvAlarmBody.text = maskedBody
+        binding.btnAlarmReveal.visibility = View.GONE
+        binding.btnAlarmReveal.setImageResource(R.drawable.ic_visibility)
 
         val actionVisibility = if (reminderId <= 0L) View.GONE else View.VISIBLE
         binding.btnAlarmSnooze10m.visibility = actionVisibility
         binding.btnAlarmSnooze1h.visibility = actionVisibility
         binding.btnAlarmSkip.visibility = actionVisibility
+
+        if (reminderId > 0L) {
+            val targetId = reminderId
+            val db = (applicationContext as PeygirApp).database
+            lifecycleScope.launch {
+                val reminder = withContext(Dispatchers.IO) { db.reminderDao().getById(targetId) }
+                if (reminder != null && reminder.id == reminderId &&
+                    reminder.alarmNameVisibility != AlarmNameVisibility.FULL
+                ) {
+                    fullTitle = reminder.title
+                    fullBody = reminder.note.ifBlank { getString(R.string.notif_due_now) }
+                    binding.btnAlarmReveal.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun handleRevealToggle() {
+        if (isRevealed) {
+            isRevealed = false
+            binding.tvAlarmTitle.text = maskedTitle
+            binding.tvAlarmBody.text = maskedBody
+            binding.btnAlarmReveal.setImageResource(R.drawable.ic_visibility)
+            return
+        }
+
+        val storedHash = AppPrefs(this).lockPasswordHash
+        if (storedHash.isNullOrBlank()) {
+            revealFullText()
+        } else {
+            showRevealPasswordDialog(storedHash)
+        }
+    }
+
+    private fun revealFullText() {
+        val title = fullTitle ?: return
+        isRevealed = true
+        binding.tvAlarmTitle.text = title
+        binding.tvAlarmBody.text = fullBody.orEmpty()
+        binding.btnAlarmReveal.setImageResource(R.drawable.ic_visibility_off)
+    }
+
+    private fun showRevealPasswordDialog(storedHash: String) {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val til = TextInputLayout(this).apply {
+            hint = getString(R.string.hint_enter_password)
+            endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
+        }
+        val et = TextInputEditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            maxLines = 1
+        }
+        til.addView(et)
+        container.addView(til)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.alarm_reveal_password_title)
+            .setView(container)
+            .setPositiveButton(R.string.alarm_reveal_unlock, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val raw = PersianText.normalizeDigits(et.text?.toString().orEmpty())
+                if (PasswordHasher.verify(raw, storedHash)) {
+                    til.error = null
+                    revealFullText()
+                    dialog.dismiss()
+                } else {
+                    til.error = getString(R.string.error_wrong_password)
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun acquireScreenWakeLock() {
