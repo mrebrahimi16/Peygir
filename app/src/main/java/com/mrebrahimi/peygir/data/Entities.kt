@@ -14,6 +14,7 @@ enum class PurchaseChannel { IN_PERSON, ONLINE }
 enum class TripStatus { PLANNED, COMPLETED }
 enum class PurchaseItemStatus { BOUGHT, PLANNED, UNAVAILABLE }
 enum class ReminderActionType { POSTPONED, SKIPPED }
+enum class AlarmNameVisibility { FULL, PREFIX, HIDDEN }
 
 @Entity(tableName = "major_tags")
 data class MajorTag(
@@ -116,7 +117,8 @@ data class Reminder(
     val status: ReminderStatus = ReminderStatus.PENDING,
     @ColumnInfo(name = "snoozed_until") val snoozedUntil: Long? = null,
     @ColumnInfo(name = "last_fired_epoch_millis") val lastFiredEpochMillis: Long? = null,
-    val note: String = ""
+    val note: String = "",
+    @ColumnInfo(name = "alarm_name_visibility") val alarmNameVisibility: AlarmNameVisibility = AlarmNameVisibility.FULL
 )
 
 @Entity(

@@ -20,6 +20,7 @@ import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.core.PersianText
+import com.mrebrahimi.peygir.data.AlarmNameVisibility
 import com.mrebrahimi.peygir.data.Reminder
 import com.mrebrahimi.peygir.data.ReminderActionLog
 import com.mrebrahimi.peygir.data.ReminderActionType
@@ -102,6 +103,11 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.cbOffset3.isChecked = existing.advanceOffsets.contains(3)
                 binding.cbOffset7.isChecked = existing.advanceOffsets.contains(7)
                 binding.etNote.setText(existing.note)
+                when (existing.alarmNameVisibility) {
+                    AlarmNameVisibility.FULL -> binding.rgAlarmPrivacy.check(R.id.rb_alarm_privacy_full)
+                    AlarmNameVisibility.PREFIX -> binding.rgAlarmPrivacy.check(R.id.rb_alarm_privacy_prefix)
+                    AlarmNameVisibility.HIDDEN -> binding.rgAlarmPrivacy.check(R.id.rb_alarm_privacy_hidden)
+                }
                 binding.btnDelete.visibility = View.VISIBLE
             }
             updateDateAndTimeButtons()
@@ -183,6 +189,11 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
 
         val type = editingReminder?.type ?: ReminderType.EVENT
         val note = binding.etNote.text?.toString()?.trim().orEmpty()
+        val alarmVisibility = when (binding.rgAlarmPrivacy.checkedRadioButtonId) {
+            R.id.rb_alarm_privacy_prefix -> AlarmNameVisibility.PREFIX
+            R.id.rb_alarm_privacy_hidden -> AlarmNameVisibility.HIDDEN
+            else -> AlarmNameVisibility.FULL
+        }
         val anchorEpoch = selectedDate.toEpochMillis(selectedTimeMinutes)
 
         val reminder = Reminder(
@@ -202,7 +213,8 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
             status = editingReminder?.status ?: ReminderStatus.PENDING,
             snoozedUntil = editingReminder?.snoozedUntil,
             lastFiredEpochMillis = editingReminder?.lastFiredEpochMillis,
-            note = note
+            note = note,
+            alarmNameVisibility = alarmVisibility
         )
 
         val ctx = requireContext()

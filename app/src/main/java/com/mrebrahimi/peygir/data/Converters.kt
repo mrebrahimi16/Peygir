@@ -34,6 +34,13 @@ class Converters {
     fun toReminderActionType(value: String): ReminderActionType = ReminderActionType.valueOf(value)
 
     @TypeConverter
+    fun fromAlarmNameVisibility(value: AlarmNameVisibility): String = value.name
+
+    @TypeConverter
+    fun toAlarmNameVisibility(value: String): AlarmNameVisibility =
+        runCatching { AlarmNameVisibility.valueOf(value) }.getOrDefault(AlarmNameVisibility.FULL)
+
+    @TypeConverter
     fun fromIntList(values: List<Int>): String = values.joinToString(",")
 
     @TypeConverter

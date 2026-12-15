@@ -37,7 +37,8 @@ class WatchdogWorker(
                         reminderId = reminder.id,
                         title = reminder.title,
                         body = reminder.note.ifBlank { applicationContext.getString(R.string.notif_due_now) },
-                        isMissed = true
+                        isMissed = true,
+                        visibility = reminder.alarmNameVisibility
                     )
                     val updated = reminder.copy(lastFiredEpochMillis = now.toEpochMilli())
                     dao.update(updated)

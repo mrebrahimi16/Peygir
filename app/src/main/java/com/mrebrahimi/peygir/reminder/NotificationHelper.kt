@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.data.AlarmNameVisibility
 
 object NotificationHelper {
     const val CHANNEL_ID = "peygir_alarms_v3"
@@ -81,20 +82,42 @@ object NotificationHelper {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun formatAlarmContent(
+        context: Context,
+        title: String,
+        body: String,
+        visibility: AlarmNameVisibility
+    ): Pair<String, String> {
+        return when (visibility) {
+            AlarmNameVisibility.FULL -> title to body
+            AlarmNameVisibility.PREFIX -> {
+                val trimmed = title.trim()
+                val maskedTitle = if (trimmed.length <= 3) trimmed else "${trimmed.take(3)}…"
+                maskedTitle to context.getString(R.string.reminder_alarm_generic_body)
+            }
+            AlarmNameVisibility.HIDDEN -> {
+                context.getString(R.string.reminder_alarm_generic_title) to
+                    context.getString(R.string.reminder_alarm_generic_body)
+            }
+        }
+    }
+
     fun showReminderNotification(
         context: Context,
         reminderId: Long,
         title: String,
         body: String,
-        isMissed: Boolean = false
+        isMissed: Boolean = false,
+        visibility: AlarmNameVisibility = AlarmNameVisibility.FULL
     ) {
         ensureChannel(context)
         if (!hasNotificationPermission(context)) return
 
+        val (maskedTitle, maskedBody) = formatAlarmContent(context, title, body, visibility)
         val displayTitle = if (isMissed) {
-            context.getString(R.string.notif_missed_prefix, title)
+            context.getString(R.string.notif_missed_prefix, maskedTitle)
         } else {
-            title
+            maskedTitle
         }
 
         val alarmIntent = Intent(context, AlarmActivity::class.java).apply {
@@ -103,7 +126,7 @@ object NotificationHelper {
                 Intent.FLAG_ACTIVITY_NO_USER_ACTION
             putExtra(EXTRA_REMINDER_ID, reminderId)
             putExtra(EXTRA_ALARM_TITLE, displayTitle)
-            putExtra(EXTRA_ALARM_BODY, body)
+            putExtra(EXTRA_ALARM_BODY, maskedBody)
         }
         val alarmPi = PendingIntent.getActivity(
             context,
@@ -117,7 +140,7 @@ object NotificationHelper {
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_nav_reminders)
             .setContentTitle(displayTitle)
-            .setContentText(body)
+            .setContentText(maskedBody)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

@@ -315,4 +315,10 @@
     <string name="widget_config_empty">هنوز هیچ روزشماری ثبت نشده است. ابتدا یک تعهد در برنامه بسازید.</string>
     <string name="widget_config_open_app">باز کردن روزشمارها</string>
     <string name="widget_elapsed_stopped_fmt">%1$s (پایان‌یافته)</string>
+    <string name="reminder_alarm_privacy_title">نمایش نام در زنگ و اعلان</string>
+    <string name="reminder_alarm_privacy_full">نمایش کامل</string>
+    <string name="reminder_alarm_privacy_prefix">نمایش ۳ حرف اول</string>
+    <string name="reminder_alarm_privacy_hidden">مخفی</string>
+    <string name="reminder_alarm_generic_title">یادآور</string>
+    <string name="reminder_alarm_generic_body">زمان یادآوری فرا رسیده است</string>
 </resources>

@@ -50,7 +50,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     context = context,
                     reminderId = reminder.id,
                     title = reminder.title,
-                    body = body
+                    body = body,
+                    visibility = reminder.alarmNameVisibility
                 )
 
                 val now = System.currentTimeMillis()
