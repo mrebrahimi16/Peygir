@@ -1,7 +1,10 @@
 package com.mrebrahimi.peygir.reminder
 
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
@@ -23,34 +26,28 @@ class AlarmActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAlarmBinding
     private var reminderId: Long = -1L
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
+        )
+        super.onCreate(savedInstanceState)
+
+        acquireScreenWakeLock()
 
         binding = ActivityAlarmBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        reminderId = intent.getLongExtra(NotificationHelper.EXTRA_REMINDER_ID, -1L)
-        val title = intent.getStringExtra(NotificationHelper.EXTRA_ALARM_TITLE).orEmpty()
-        val body = intent.getStringExtra(NotificationHelper.EXTRA_ALARM_BODY).orEmpty()
-
-        val now = LocalTime.now()
-        val timeRaw = "%02d:%02d".format(now.hour, now.minute)
-        binding.tvAlarmTime.text = PersianText.toPersianDigits(timeRaw)
-        binding.tvAlarmTitle.text = title
-        binding.tvAlarmBody.text = body
-
-        if (reminderId <= 0L) {
-            binding.btnAlarmSnooze10m.visibility = View.GONE
-            binding.btnAlarmSnooze1h.visibility = View.GONE
-            binding.btnAlarmSkip.visibility = View.GONE
-        }
+        bindAlarmIntent(intent)
 
         AlarmRinger.start(this)
 
@@ -58,6 +55,51 @@ class AlarmActivity : AppCompatActivity() {
         binding.btnAlarmSnooze10m.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 10 * 60_000L) }
         binding.btnAlarmSnooze1h.setOnClickListener { handlePostponeOrSkip(ReminderActionType.POSTPONED, 60 * 60_000L) }
         binding.btnAlarmSkip.setOnClickListener { handlePostponeOrSkip(ReminderActionType.SKIPPED, null) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        bindAlarmIntent(intent)
+        AlarmRinger.start(this)
+    }
+
+    private fun bindAlarmIntent(sourceIntent: Intent) {
+        reminderId = sourceIntent.getLongExtra(NotificationHelper.EXTRA_REMINDER_ID, -1L)
+        val title = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_TITLE).orEmpty()
+        val body = sourceIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_BODY).orEmpty()
+
+        val now = LocalTime.now()
+        val timeRaw = "%02d:%02d".format(now.hour, now.minute)
+        binding.tvAlarmTime.text = PersianText.toPersianDigits(timeRaw)
+        binding.tvAlarmTitle.text = title
+        binding.tvAlarmBody.text = body
+
+        val actionVisibility = if (reminderId <= 0L) View.GONE else View.VISIBLE
+        binding.btnAlarmSnooze10m.visibility = actionVisibility
+        binding.btnAlarmSnooze1h.visibility = actionVisibility
+        binding.btnAlarmSkip.visibility = actionVisibility
+    }
+
+    private fun acquireScreenWakeLock() {
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            @Suppress("DEPRECATION")
+            val lock = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "peygir:alarm_screen_wake"
+            )
+            lock.setReferenceCounted(false)
+            lock.acquire(15_000L)
+            wakeLock = lock
+        }
+    }
+
+    private fun releaseScreenWakeLock() {
+        runCatching {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        }
+        wakeLock = null
     }
 
     private fun handleClose() {
@@ -127,6 +169,7 @@ class AlarmActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        releaseScreenWakeLock()
         AlarmRinger.stop()
     }
 }
