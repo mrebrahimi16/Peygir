@@ -1,6 +1,7 @@
 package com.mrebrahimi.peygir.ui
 
 import android.app.Dialog
+import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -20,11 +21,18 @@ class LockDialogFragment : DialogFragment() {
     private val binding get() = _binding!!
 
     var onUnlocked: (() -> Unit)? = null
+    var allowCancel: Boolean = false
+    var onCancelled: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        isCancelable = false
+        isCancelable = allowCancel
         setStyle(STYLE_NO_FRAME, com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar)
+    }
+
+    override fun onCancel(dialog: DialogInterface) {
+        super.onCancel(dialog)
+        onCancelled?.invoke()
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

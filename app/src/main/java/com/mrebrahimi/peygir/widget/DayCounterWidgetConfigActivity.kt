@@ -4,16 +4,19 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.RadioButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.mrebrahimi.peygir.MainActivity
 import com.mrebrahimi.peygir.PeygirApp
 import com.mrebrahimi.peygir.R
+import com.mrebrahimi.peygir.core.AppPrefs
 import com.mrebrahimi.peygir.core.DayCounterFormatter
 import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.data.DayCounter
 import com.mrebrahimi.peygir.databinding.ActivityDayCounterWidgetConfigBinding
+import com.mrebrahimi.peygir.ui.LockDialogFragment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,6 +26,7 @@ class DayCounterWidgetConfigActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDayCounterWidgetConfigBinding
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var counters: List<DayCounter> = emptyList()
+    private var isUnlocked: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,7 +59,38 @@ class DayCounterWidgetConfigActivity : AppCompatActivity() {
             saveAndFinish()
         }
 
-        loadCounters()
+        isUnlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED, false) ?: false
+        if (AppPrefs(this).isAppLockEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (isUnlocked) {
+                loadCounters()
+            } else {
+                showLockDialog()
+            }
+        } else {
+            loadCounters()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UNLOCKED, isUnlocked)
+    }
+
+    private fun showLockDialog() {
+        val existing = supportFragmentManager.findFragmentByTag(LockDialogFragment.TAG) as? LockDialogFragment
+        val dialog = existing ?: LockDialogFragment()
+        dialog.allowCancel = true
+        dialog.onUnlocked = {
+            isUnlocked = true
+            loadCounters()
+        }
+        dialog.onCancelled = {
+            finish()
+        }
+        if (existing == null) {
+            dialog.show(supportFragmentManager, LockDialogFragment.TAG)
+        }
     }
 
     private fun loadCounters() {
@@ -137,5 +172,9 @@ class DayCounterWidgetConfigActivity : AppCompatActivity() {
             )
             finish()
         }
+    }
+
+    companion object {
+        private const val STATE_UNLOCKED = "state_unlocked"
     }
 }
