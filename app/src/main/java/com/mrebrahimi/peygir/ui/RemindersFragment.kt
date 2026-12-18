@@ -1,5 +1,6 @@
 package com.mrebrahimi.peygir.ui
 
+import android.app.TimePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -48,7 +49,7 @@ class RemindersFragment : Fragment() {
     private lateinit var adapter: ReminderListAdapter
     private lateinit var adviserStore: AdviserStateStore
 
-    private enum class FilterMode { ALL_ACTIVE, SHOPPING, EVENTS, DONE }
+    private enum class FilterMode { ALL_ACTIVE, UNSCHEDULED, SHOPPING, EVENTS, DONE }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -83,6 +84,9 @@ class RemindersFragment : Fragment() {
             },
             onToggleDone = { reminder, isChecked ->
                 handleCheckToggle(reminder, isChecked)
+            },
+            onSetTime = { reminder ->
+                promptAssignSchedule(reminder)
             }
         )
 
@@ -91,6 +95,7 @@ class RemindersFragment : Fragment() {
 
         binding.chipGroupFilter.setOnCheckedStateChangeListener { _, checkedIds ->
             filterMode = when (checkedIds.firstOrNull()) {
+                R.id.chip_unscheduled -> FilterMode.UNSCHEDULED
                 R.id.chip_shopping -> FilterMode.SHOPPING
                 R.id.chip_events -> FilterMode.EVENTS
                 R.id.chip_done -> FilterMode.DONE
@@ -219,6 +224,10 @@ class RemindersFragment : Fragment() {
             FilterMode.ALL_ACTIVE -> allReminders.filter {
                 it.status == ReminderStatus.PENDING || it.status == ReminderStatus.SNOOZED
             }
+            FilterMode.UNSCHEDULED -> allReminders.filter {
+                (it.status == ReminderStatus.PENDING || it.status == ReminderStatus.SNOOZED) &&
+                    it.isUnscheduled
+            }
             FilterMode.SHOPPING -> allReminders.filter {
                 (it.status == ReminderStatus.PENDING || it.status == ReminderStatus.SNOOZED) &&
                     it.type == ReminderType.SHOPPING
@@ -233,6 +242,34 @@ class RemindersFragment : Fragment() {
         }
         adapter.submitList(filtered)
         binding.tvEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun promptAssignSchedule(reminder: Reminder) {
+        val ctx = requireContext()
+        val initialDate = JalaliDate.today()
+        JalaliDatePickerDialog.show(ctx, initialDate) { pickedDate ->
+            val defaultMinutes = reminder.timeOfDayMinutes.takeIf { it in 0 until 24 * 60 } ?: (9 * 60)
+            TimePickerDialog(ctx, { _, hourOfDay, minute ->
+                val minutes = hourOfDay * 60 + minute
+                val updated = reminder.copy(
+                    isUnscheduled = false,
+                    status = ReminderStatus.PENDING,
+                    snoozedUntil = null,
+                    anchorEpochMillis = pickedDate.toEpochMillis(minutes),
+                    anchorJy = pickedDate.year,
+                    anchorJm = pickedDate.month,
+                    anchorJd = pickedDate.day,
+                    timeOfDayMinutes = minutes
+                )
+                val db = (ctx.applicationContext as PeygirApp).database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        db.reminderDao().update(updated)
+                        AlarmScheduler.scheduleNext(ctx, updated)
+                    }
+                }
+            }, defaultMinutes / 60, defaultMinutes % 60, true).show()
+        }
     }
 
     private fun handleCheckToggle(reminder: Reminder, isChecked: Boolean) {
@@ -286,7 +323,8 @@ class RemindersFragment : Fragment() {
 private class ReminderListAdapter(
     private val onClick: (Reminder) -> Unit,
     private val onLongClick: (Reminder) -> Unit,
-    private val onToggleDone: (Reminder, Boolean) -> Unit
+    private val onToggleDone: (Reminder, Boolean) -> Unit,
+    private val onSetTime: (Reminder) -> Unit
 ) : ListAdapter<Reminder, ReminderListAdapter.VH>(DIFF) {
 
     class VH(val binding: ItemReminderBinding) : RecyclerView.ViewHolder(binding.root)
@@ -310,21 +348,29 @@ private class ReminderListAdapter(
             holder.binding.tvTypeBadge.setTextColor(0xFF135B57.toInt())
         }
 
-        val now = Instant.now()
-        val nextOcc = RecurrenceEngine.nextOccurrence(r, now.minusSeconds(86400))
-        val dateStr = if (nextOcc != null) {
-            JalaliDate.fromEpochMillis(nextOcc.toEpochMilli()).formatLong()
+        if (r.isUnscheduled) {
+            holder.binding.tvSchedule.setText(R.string.reminder_unscheduled_label)
+            val canAssign = r.status != ReminderStatus.DONE && r.status != ReminderStatus.DISMISSED
+            holder.binding.btnSetTime.visibility = if (canAssign) View.VISIBLE else View.GONE
+            holder.binding.btnSetTime.setOnClickListener { onSetTime(r) }
         } else {
-            JalaliDate(r.anchorJy, r.anchorJm, r.anchorJd).formatLong()
+            holder.binding.btnSetTime.visibility = View.GONE
+            val now = Instant.now()
+            val nextOcc = RecurrenceEngine.nextOccurrence(r, now.minusSeconds(86400))
+            val dateStr = if (nextOcc != null) {
+                JalaliDate.fromEpochMillis(nextOcc.toEpochMilli()).formatLong()
+            } else {
+                JalaliDate(r.anchorJy, r.anchorJm, r.anchorJd).formatLong()
+            }
+            val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
+            val timeStr = PersianText.toPersianDigits(timeRaw)
+            val repeatStr = if (r.repeatUnit != RepeatUnit.NONE) {
+                " • ${RecurrenceEngine.formatRepeatPersian(r.repeatInterval, r.repeatUnit)}"
+            } else {
+                ""
+            }
+            holder.binding.tvSchedule.text = "$dateStr • $timeStr$repeatStr"
         }
-        val timeRaw = "%02d:%02d".format(r.timeOfDayMinutes / 60, r.timeOfDayMinutes % 60)
-        val timeStr = PersianText.toPersianDigits(timeRaw)
-        val repeatStr = if (r.repeatUnit != RepeatUnit.NONE) {
-            " • ${RecurrenceEngine.formatRepeatPersian(r.repeatInterval, r.repeatUnit)}"
-        } else {
-            ""
-        }
-        holder.binding.tvSchedule.text = "$dateStr • $timeStr$repeatStr"
 
         holder.binding.cbDone.setOnCheckedChangeListener(null)
         holder.binding.cbDone.isChecked = r.status == ReminderStatus.DONE

@@ -118,7 +118,8 @@ data class Reminder(
     @ColumnInfo(name = "snoozed_until") val snoozedUntil: Long? = null,
     @ColumnInfo(name = "last_fired_epoch_millis") val lastFiredEpochMillis: Long? = null,
     val note: String = "",
-    @ColumnInfo(name = "alarm_name_visibility") val alarmNameVisibility: AlarmNameVisibility = AlarmNameVisibility.FULL
+    @ColumnInfo(name = "alarm_name_visibility") val alarmNameVisibility: AlarmNameVisibility = AlarmNameVisibility.FULL,
+    @ColumnInfo(name = "is_unscheduled") val isUnscheduled: Boolean = false
 )
 
 @Entity(

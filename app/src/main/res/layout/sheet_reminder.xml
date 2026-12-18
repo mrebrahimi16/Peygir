@@ -33,6 +33,19 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <CheckBox
+            android:id="@+id/cb_unscheduled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/reminder_unscheduled_toggle" />
+
+        <LinearLayout
+            android:id="@+id/layout_schedule_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -162,6 +175,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/offset_1w" />
+        </LinearLayout>
+
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout

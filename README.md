@@ -38,7 +38,7 @@
 - **Today Dashboard (`امروز`)**: Daily routine progress bar, time-sorted reminders and day logs, active **Day Counters**, and persistent **red status indicators** with reasons whenever a task is postponed or skipped (until the day ends).
 - **Day Counters (`روزشمار تعهدها`)**: Track promises/habits from a start date & time (showing hours/minutes on day 0, then `۱ روز گذشت`, `۱ هفته و ۲ روز گذشت`), with optional **silent daily notifications** (no alarm sound), a **home-screen widget** (pick one promise per widget with **Full / First-3-chars / Hidden** name privacy and a quick refresh button), **Reset** (logs the streak before restarting), **Stop/Resume**, and **Delete**.
 - **Native Jalali (Shamsi) Calendar (`تقویم`)**: Monthly grid with Iranian holidays, color-coded dots (purchases, shopping reminders, events/day logs, and postponed/skipped history), and tap-to-edit day details.
-- **Exact Local Alarms & Full-Screen Alerts**: `AlarmManager` + `WorkManager` watchdog + `BOOT_COMPLETED` rescheduling, advance notices (same day, 1d, 3d, 1w), repeating rules, auto-silencing during incoming/active phone calls, per-reminder **alarm/notification name privacy** (**Full / First 3 chars / Hidden** with an eye icon on the alarm screen that verifies your App Lock password to reveal), and snooze/skip **with reason logging**.
+- **Exact Local Alarms & Full-Screen Alerts**: `AlarmManager` + `WorkManager` watchdog + `BOOT_COMPLETED` rescheduling, advance notices (same day, 1d, 3d, 1w), repeating rules, **unscheduled reminders** (**No date & time** toggle, dedicated **Unscheduled** filter in Reminders, and a quick **Set Time** button to schedule anytime), auto-silencing during incoming/active phone calls, per-reminder **alarm/notification name privacy** (**Full / First 3 chars / Hidden** with an eye icon on the alarm screen that verifies your App Lock password to reveal), and snooze/skip **with reason logging**.
 - **Day Logs (`وقایع گذشته`) & Private Notes (`یادداشت‌ها`)**: Record past events with time/notes and keep private offline notes.
 
 ### Analytics & On-Device Adviser
@@ -56,7 +56,7 @@
 
 - **Language**: Kotlin (JDK 17)
 - **UI**: AndroidX AppCompat, Material 3 (`DrawerLayout`, `BottomNavigationView`, `BottomSheetDialogFragment`), ViewBinding, custom Canvas charts
-- **Database**: Room (`version = 9`, KSP, explicit migrations `1 → 9`)
+- **Database**: Room (`version = 10`, KSP, explicit migrations `1 → 10`)
 - **Async & Background**: Kotlin Coroutines & Flow, `WorkManager`, `AlarmManager`
 - **SDK**: `minSdk = 26` (Android 8.0), `targetSdk = 34` (Android 14)
 

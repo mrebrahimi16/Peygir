@@ -52,7 +52,7 @@ object RecurrenceEngine {
         k: Int,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Instant? {
-        if (k < 0) return null
+        if (reminder.isUnscheduled || k < 0) return null
         val norm = normalizeRepeat(reminder.repeatInterval, reminder.repeatUnit)
         if (norm.unit == RepeatUnit.NONE && k > 0) return null
         if (reminder.maxCount != null && k >= reminder.maxCount) return null
@@ -131,7 +131,10 @@ object RecurrenceEngine {
         afterInstant: Instant,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): NotificationTrigger? {
-        if (reminder.status == ReminderStatus.DONE || reminder.status == ReminderStatus.DISMISSED) {
+        if (reminder.isUnscheduled ||
+            reminder.status == ReminderStatus.DONE ||
+            reminder.status == ReminderStatus.DISMISSED
+        ) {
             return null
         }
         if (reminder.status == ReminderStatus.SNOOZED && reminder.snoozedUntil != null) {

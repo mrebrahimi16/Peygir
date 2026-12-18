@@ -324,4 +324,8 @@
     <string name="alarm_reveal_cd">نمایش یا مخفی‌سازی متن یادآور</string>
     <string name="alarm_reveal_password_title">ورود رمز عبور برای نمایش متن</string>
     <string name="alarm_reveal_unlock">نمایش</string>
+    <string name="reminder_unscheduled_toggle">بدون تاریخ و ساعت (زمان‌بندی نشده)</string>
+    <string name="filter_unscheduled">بدون زمان</string>
+    <string name="reminder_unscheduled_label">بدون تاریخ و ساعت</string>
+    <string name="reminder_btn_set_time">تنظیم زمان</string>
 </resources>

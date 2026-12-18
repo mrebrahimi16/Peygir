@@ -152,7 +152,7 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE status = :status ORDER BY anchor_epoch_millis ASC, id ASC")
     fun observeByStatus(status: ReminderStatus): Flow<List<Reminder>>
 
-    @Query("SELECT * FROM reminders WHERE status IN ('PENDING', 'SNOOZED') ORDER BY anchor_epoch_millis ASC")
+    @Query("SELECT * FROM reminders WHERE status IN ('PENDING', 'SNOOZED') AND is_unscheduled = 0 ORDER BY anchor_epoch_millis ASC")
     suspend fun getActiveReminders(): List<Reminder>
 }
 

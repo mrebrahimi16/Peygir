@@ -103,6 +103,8 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
                 binding.cbOffset3.isChecked = existing.advanceOffsets.contains(3)
                 binding.cbOffset7.isChecked = existing.advanceOffsets.contains(7)
                 binding.etNote.setText(existing.note)
+                binding.cbUnscheduled.isChecked = existing.isUnscheduled
+                updateScheduleVisibility()
                 when (existing.alarmNameVisibility) {
                     AlarmNameVisibility.FULL -> binding.rgAlarmPrivacy.check(R.id.rb_alarm_privacy_full)
                     AlarmNameVisibility.PREFIX -> binding.rgAlarmPrivacy.check(R.id.rb_alarm_privacy_prefix)
@@ -112,6 +114,10 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
             }
             updateDateAndTimeButtons()
             updateRepeatPreview()
+        }
+
+        binding.cbUnscheduled.setOnCheckedChangeListener { _, _ ->
+            updateScheduleVisibility()
         }
 
         binding.btnPickDate.setOnClickListener {
@@ -145,6 +151,11 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
 
         binding.btnSave.setOnClickListener { saveReminder() }
         binding.btnDelete.setOnClickListener { confirmDelete() }
+    }
+
+    private fun updateScheduleVisibility() {
+        val unscheduled = binding.cbUnscheduled.isChecked
+        binding.layoutScheduleSection.visibility = if (unscheduled) View.GONE else View.VISIBLE
     }
 
     private fun updateDateAndTimeButtons() {
@@ -214,7 +225,8 @@ class ReminderSheetDialogFragment : BottomSheetDialogFragment() {
             snoozedUntil = editingReminder?.snoozedUntil,
             lastFiredEpochMillis = editingReminder?.lastFiredEpochMillis,
             note = note,
-            alarmNameVisibility = alarmVisibility
+            alarmNameVisibility = alarmVisibility,
+            isUnscheduled = binding.cbUnscheduled.isChecked
         )
 
         val ctx = requireContext()
