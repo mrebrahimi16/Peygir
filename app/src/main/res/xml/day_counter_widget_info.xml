@@ -5,6 +5,8 @@
     android:initialLayout="@layout/widget_day_counter"
     android:minWidth="180dp"
     android:minHeight="64dp"
+    android:previewImage="@mipmap/ic_launcher"
+    android:previewLayout="@layout/widget_day_counter"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="1"

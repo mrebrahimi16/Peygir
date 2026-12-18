@@ -1,9 +1,12 @@
 package com.mrebrahimi.peygir.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -19,6 +22,7 @@ import com.mrebrahimi.peygir.core.JalaliDate
 import com.mrebrahimi.peygir.data.DayCounter
 import com.mrebrahimi.peygir.databinding.FragmentDayCountersBinding
 import com.mrebrahimi.peygir.databinding.ItemPurchaseBinding
+import com.mrebrahimi.peygir.widget.DayCounterWidgetProvider
 import kotlinx.coroutines.launch
 
 class DayCountersFragment : Fragment() {
@@ -50,6 +54,21 @@ class DayCountersFragment : Fragment() {
         binding.btnAddCounter.setOnClickListener {
             DayCounterSheetDialogFragment.newInstance()
                 .show(parentFragmentManager, "add_day_counter")
+        }
+
+        binding.btnPinWidget.setOnClickListener {
+            val ctx = requireContext()
+            val manager = AppWidgetManager.getInstance(ctx)
+            val provider = ComponentName(ctx, DayCounterWidgetProvider::class.java)
+            if (manager.isRequestPinAppWidgetSupported) {
+                manager.requestPinAppWidget(provider, null, null)
+            } else {
+                Toast.makeText(
+                    ctx,
+                    R.string.day_counter_pin_widget_unsupported,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
 
         val db = (requireContext().applicationContext as PeygirApp).database

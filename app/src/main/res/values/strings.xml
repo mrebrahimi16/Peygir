@@ -328,4 +328,6 @@
     <string name="filter_unscheduled">بدون زمان</string>
     <string name="reminder_unscheduled_label">بدون تاریخ و ساعت</string>
     <string name="reminder_btn_set_time">تنظیم زمان</string>
+    <string name="day_counter_pin_widget">افزودن ویجت به صفحه اصلی</string>
+    <string name="day_counter_pin_widget_unsupported">لانچر گوشی شما افزودن مستقیم را پشتیبانی نمی‌کند؛ در صفحه اصلی ویجت‌ها را زیر نام «پیگیر» پیدا کنید.</string>
 </resources>

@@ -65,6 +65,8 @@
             android:label="@string/widget_day_counter_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="com.mrebrahimi.peygir.widget.ACTION_REFRESH_DAY_COUNTER" />
             </intent-filter>
             <meta-data

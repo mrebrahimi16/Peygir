@@ -28,6 +28,14 @@
             android:text="@string/add" />
     </LinearLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_pin_widget"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/day_counter_pin_widget" />
+
     <TextView
         android:id="@+id/tv_empty"
         android:layout_width="match_parent"
